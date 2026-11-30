@@ -89,6 +89,27 @@ class MainActivity : Activity() {
     private lateinit var recentsHeader: TextView
     private lateinit var recentsRow: HomeRow
     private var recentEntries: List<AppEntry> = emptyList()
+
+    // ---- NixTV : grand fond, bandeau du haut et rangées
+    private lateinit var heroBackdrop: HeroBackdrop
+    private lateinit var heroBlock: LinearLayout
+    private lateinit var heroMeta: TextView
+    private lateinit var heroDesc: TextView
+    private lateinit var heroProgress: ProgressLine
+    private lateinit var weatherText: TextView
+    private lateinit var favHeader: TextView
+    private lateinit var channelsHeader: TextView
+    private lateinit var channelsRow: HomeRow
+    private lateinit var resumeHeader: TextView
+    private lateinit var resumeRow: HomeRow
+    private lateinit var liveHeader: TextView
+    private lateinit var liveRow: HomeRow
+    private val nixSource by lazy { com.auratv.launcher.nixtv.NixTvSource(this) }
+    val nixImages by lazy { com.auratv.launcher.nixtv.NixImages(this) }
+    private var nix = com.auratv.launcher.nixtv.NixSnapshot.EMPTY
+    private val nixCells = HashMap<String, TileCell>()
+    private var heroItem: com.auratv.launcher.nixtv.NixItem? = null
+    private var backdropKey = ""
     private var recentsToken = 0
 
     private var consumedShortcut = KeyEvent.KEYCODE_UNKNOWN
@@ -123,6 +144,7 @@ class MainActivity : Activity() {
         if (kids != null) kids.bind() else {
             rebuildHome()
             refreshRecents()
+            nixSource.load() // NixTV installé, mis à jour ou désinstallé
         }
     }
 
@@ -196,7 +218,7 @@ class MainActivity : Activity() {
     }
 
     // =====================================================================
-    // "Make GlowHome your home screen" (first start, and Settings → System)
+    // "Faire de NixTV Home l’écran d’accueil" (first start, and Settings → System)
     // =====================================================================
 
     private var homePromptTries = 0
@@ -225,7 +247,7 @@ class MainActivity : Activity() {
             homeStepStarted = false
             val home = DefaultHome.isAuraHome(this)
             Log.i(TAG, "home step finished, GlowHome is Home: $home")
-            if (home) toast("GlowHome is now your home screen")
+            if (home) toast("NixTV Home est maintenant votre écran d’accueil")
             (overlays.lastOrNull() as? SettingsPanel)?.reload()
         }
     }
@@ -249,7 +271,7 @@ class MainActivity : Activity() {
         val p = DefaultHomePolicy.prompt(route)
         val choices = ArrayList<Pair<String, () -> Unit>>()
         p.goLabel?.let { label -> choices += label to { goDefaultHome(route) } }
-        choices += (if (p.goLabel == null) "OK" else "Not now") to {}
+        choices += (if (p.goLabel == null) "OK" else "Plus tard") to {}
         // Any answer (a choice or Back) counts: the first-start prompt is never shown again.
         openOverlay(ConfirmOverlay(this, p.heading, p.message, choices,
             onDismissed = { if (firstStart) prefs.homePromptAnswered = true }))
@@ -270,6 +292,8 @@ class MainActivity : Activity() {
         Bg.main.removeCallbacks(keepLight) // back on Home within a few seconds: leave everything as it was
         if (kidsHome != null) return
         clockTicker.start()
+        nixSource.start(nixListener)
+        refreshWeather()
         // A locked panel kept open for button setup closes if nobody returns within the setup window.
         val awayFor = SystemClock.elapsedRealtime() - setupLeftAt
         if (setupLeftAt != 0L && family.lockSettings && awayFor !in 0L..SETUP_RETURN_MS)
@@ -289,6 +313,8 @@ class MainActivity : Activity() {
 
     private val keepLight = Runnable {
         tiles.trimMemory()
+        nixImages.trimMemory()
+        BlurCache.clear()
         thumbs.evictAll()
     }
 
@@ -304,6 +330,7 @@ class MainActivity : Activity() {
         if (awaitingSetup) setupLeftAt = SystemClock.elapsedRealtime()
         else if (family.lockSettings) while (overlays.isNotEmpty()) closeOverlay(overlays.last(), animate = false)
         wallpaper.onStop()
+        nixSource.stop()
         Bg.main.removeCallbacks(idleMotionPause)
         try { unregisterReceiver(netReceiver) } catch (_: Exception) {}
     }
@@ -312,7 +339,7 @@ class MainActivity : Activity() {
         override fun onReceive(c: android.content.Context, i: Intent) = updateWifiChip()
     }
 
-    /** The Wi-Fi chip shows the network name (or "Offline"); selecting it opens network settings. */
+    /** The Wi-Fi chip shows the network name (or "Hors ligne"); selecting it opens network settings. */
     private fun updateWifiChip() {
         val cm = getSystemService(CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
         @Suppress("DEPRECATION")
@@ -330,7 +357,7 @@ class MainActivity : Activity() {
                 (applicationContext.getSystemService(WIFI_SERVICE) as? android.net.wifi.WifiManager)?.connectionInfo?.ssid
             } catch (_: Exception) { null }) ?: clean(@Suppress("DEPRECATION") net?.extraInfo)
         } else null
-        chipWifi.text = when { !online -> "Offline"; isWifi -> ssid ?: "Wi-Fi"; else -> "Ethernet" }
+        chipWifi.text = when { !online -> "Hors ligne"; isWifi -> ssid ?: "Wi-Fi"; else -> "Ethernet" }
         if (isWifi && ssid == null) askForWifiNameOnce()
     }
 
@@ -346,8 +373,8 @@ class MainActivity : Activity() {
         if (prefs.sp.getBoolean("asked_wifi_name", false)) return
         prefs.sp.edit().putBoolean("asked_wifi_name", true).apply()
         openOverlay(ConfirmOverlay(this, WIFI_NAME_HEADING, WIFI_NAME_MESSAGE, listOf(
-            "Continue" to { try { requestPermissions(arrayOf(perm), REQ_WIFI_NAME) } catch (_: Exception) {} },
-            "Skip" to {},
+            "Continuer" to { try { requestPermissions(arrayOf(perm), REQ_WIFI_NAME) } catch (_: Exception) {} },
+            "Passer" to {},
         )))
     }
 
@@ -423,14 +450,23 @@ class MainActivity : Activity() {
                 val i = (0 until grid.cellCount).firstOrNull { grid.cellAt(it)?.entry?.key == key }
                 if (i != null) { grid.cellAt(i)?.requestFocus(); lastGridIndex = i; return }
             } else {
-                for (row in listOf(favRow, recentsRow, appsRow)) {
+                for (row in allRows()) {
                     if (row.visibility != View.VISIBLE) continue
                     val c = (0 until row.cellCount).mapNotNull { row.cellAt(it) }.firstOrNull { it.entry?.key == key }
                     if (c != null) { c.requestFocus(); return }
                 }
             }
         }
-        focusFavorites()
+        focusTop()
+    }
+
+    /** Première rangée visible (les chaînes NixTV quand il y en a), sinon les favoris. */
+    fun focusTop(keepIndex: Boolean = false) {
+        val top = visibleRows().firstOrNull()
+        if (prefs.homeGrid || top == null || top === favRow) { focusFavorites(keepIndex); return }
+        val idx = if (keepIndex) top.indexOf(currentFocus ?: top).coerceAtLeast(0) else 0
+        top.cellAt(idx)?.requestFocus()
+        if (!keepIndex) top.scrollToIndex(0, true)
     }
 
     private val wallpaperCallbacks = object : WallpaperController.Callbacks {
@@ -444,17 +480,17 @@ class MainActivity : Activity() {
         override fun onVideoStruggling(dropPercent: Int) {
             if (prefs.videoWarningShown || overlays.isNotEmpty()) return
             prefs.videoWarningShown = true
-            openOverlay(ConfirmOverlay(this@MainActivity, "Video wallpaper is struggling",
-                "This device dropped $dropPercent% of video frames. Cinematic image mode looks just as alive and keeps navigation perfectly smooth.",
-                listOf("Switch to Cinematic images" to {
+            openOverlay(ConfirmOverlay(this@MainActivity, "Le fond vidéo saccade",
+                "Cet appareil a perdu $dropPercent % des images de la vidéo. Le mode images cinématiques est tout aussi vivant et garde une navigation fluide.",
+                listOf("Passer aux images cinématiques" to {
                     prefs.wallpaperType = Prefs.TYPE_IMAGE
                     prefs.motionCinematic = true
                     wallpaper.refresh()
-                }, "Keep video" to {})))
+                }, "Garder la vidéo" to {})))
         }
 
         override fun onVideoError(message: String) {
-            toast("Video wallpaper unavailable: $message")
+            toast("Fond vidéo indisponible : $message")
         }
     }
 
@@ -483,6 +519,8 @@ class MainActivity : Activity() {
         root.addView(glowView, full())
         root.addView(wallpaperView, full())
         root.addView(scrim, full())
+        heroBackdrop = HeroBackdrop(this)
+        root.addView(heroBackdrop, full())
         root.addView(homeLayer, full())
         root.addView(overlayLayer, full())
 
@@ -509,6 +547,11 @@ class MainActivity : Activity() {
             addView(ampm, LinearLayout.LayoutParams(wrap(), wrap()).apply { leftMargin = 6.dp; bottomMargin = 6.dp })
             addView(clockDivider, LinearLayout.LayoutParams(1.dp, 22.dp).apply { leftMargin = 16.dp; rightMargin = 16.dp; bottomMargin = 4.dp })
             addView(date, LinearLayout.LayoutParams(wrap(), wrap()).apply { bottomMargin = 7.dp })
+            weatherText = TextView(this@MainActivity).apply {
+                sizeDp(12f); typeface = Style.MEDIUM; letterSpacing = 0.12f; includeFontPadding = false
+                visibility = View.GONE
+            }
+            addView(weatherText, LinearLayout.LayoutParams(wrap(), wrap()).apply { leftMargin = 18.dp; bottomMargin = 7.dp })
         }
         val topLeft = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -521,23 +564,23 @@ class MainActivity : Activity() {
         })
 
         // ---- quick actions (top-right): everything else is one press away from Home ----
-        chipApps = ChipButton(this, ChipButton.ICON_GRID, "All Apps").apply { setOnClickListener { openAllApps() } }
+        chipApps = ChipButton(this, ChipButton.ICON_GRID, "Toutes les applis").apply { setOnClickListener { openAllApps() } }
         chipWifi = ChipButton(this, ChipButton.ICON_WIFI, "Wi-Fi").apply { setOnClickListener { openSystemSettings(Settings.ACTION_WIFI_SETTINGS) } }
         // Settings = the TV's own settings (network, picture, sound, apps). Aura's options: hold Select
         // on this chip, or press the remote's ≡ (menu) key on Home.
-        chipSettings = ChipButton(this, ChipButton.ICON_GEAR, "Settings").apply {
+        chipSettings = ChipButton(this, ChipButton.ICON_GEAR, "Paramètres").apply {
             setOnClickListener { openSystemSettings() }
             isLongClickable = true
             setOnLongClickListener { openSettings(); true }
         }
         // Kids Mode: one press starts it once kids apps are chosen (leaving it needs the PIN);
         // before that it opens the Kids Mode settings page.
-        chipKids = ChipButton(this, ChipButton.ICON_KIDS, "Kids Mode").apply {
+        chipKids = ChipButton(this, ChipButton.ICON_KIDS, "Mode enfants").apply {
             setOnClickListener { openKidsChip() }
             setOnFocusChangeListener { _, has ->
                 if (moveKey != null) return@setOnFocusChangeListener
-                hint.text = if (kidsReady()) "Select: start kids mode   ·   Leaving it needs your PIN"
-                    else "Select: choose the apps kids can see"
+                hint.text = if (kidsReady()) "OK : lancer le mode enfants   ·   En sortir demande votre code"
+                    else "OK : choisir les applis visibles par les enfants"
                 hint.visibility = if (has) View.VISIBLE else View.GONE
             }
         }
@@ -555,13 +598,13 @@ class MainActivity : Activity() {
                 addView(c, LinearLayout.LayoutParams(wrap(), wrap()).apply { if (i > 0) leftMargin = 10.dp })
                 if (c === chipSettings) c.setOnFocusChangeListener { _, has ->
                     if (moveKey != null) return@setOnFocusChangeListener
-                    hint.text = "Select: TV settings   ·   Hold Select or press ≡: GlowHome settings"
+                    hint.text = "OK : réglages de la télé   ·   Maintenez OK ou appuyez sur ≡ : réglages de NixTV Home"
                     hint.visibility = if (has) View.VISIBLE else View.GONE
                 }
                 c.setOnKeyListener { _, code, e ->
                     if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                     when (code) {
-                        KeyEvent.KEYCODE_DPAD_DOWN -> { focusFavorites(keepIndex = true); true }
+                        KeyEvent.KEYCODE_DPAD_DOWN -> { focusTop(keepIndex = true); true }
                         KeyEvent.KEYCODE_DPAD_UP -> true
                         KeyEvent.KEYCODE_DPAD_LEFT -> { neighbour(i, -1)?.requestFocus(); true }
                         KeyEvent.KEYCODE_DPAD_RIGHT -> { neighbour(i, 1)?.requestFocus(); true }
@@ -575,25 +618,62 @@ class MainActivity : Activity() {
         })
 
         // ---- focused app's name, the favourites dock, and the rows that peek in below ----
-        column = LinearLayout(this).apply {
+        // Hauteur libre : toutes les rangées sont mesurées, même celles sous le bas de l'écran
+        // (la colonne glisse vers le haut ; sinon les dernières recevaient une hauteur nulle).
+        column = object : LinearLayout(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        }.apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
             clipToPadding = false
         }
         heroTitle = TextView(this).apply {
-            sizeDp(30f); typeface = Style.REGULAR; includeFontPadding = false
+            sizeDp(34f); typeface = Style.LIGHT; includeFontPadding = false
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(safeH, 0, safeH, 0)
+            setShadowLayer(12f, 0f, 2f, android.graphics.Color.argb(120, 0, 0, 0))
         }
-        hint = TextView(this).apply {
-            sizeDp(13f); typeface = Style.REGULAR
-            setPadding(safeH, 6.dp, safeH, 0)
+        heroMeta = TextView(this).apply {
+            sizeDp(14f); typeface = Style.MEDIUM; letterSpacing = 0.04f; maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             visibility = View.GONE
         }
+        heroDesc = TextView(this).apply {
+            sizeDp(14f); typeface = Style.REGULAR; maxLines = 2; setLineSpacing(0f, 1.15f)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            visibility = View.GONE
+        }
+        heroProgress = ProgressLine(this).apply { visibility = View.GONE }
+        hint = TextView(this).apply {
+            sizeDp(13f); typeface = Style.REGULAR
+            setPadding(0, 6.dp, 0, 0)
+            visibility = View.GONE
+        }
+        heroBlock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(heroTitle, LinearLayout.LayoutParams(match(), wrap()))
+            addView(heroMeta, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 10.dp })
+            addView(heroProgress, LinearLayout.LayoutParams(220.dp, 3.dp).apply { topMargin = 10.dp })
+            addView(heroDesc, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 10.dp })
+            addView(hint, LinearLayout.LayoutParams(match(), wrap()))
+        }
+        homeLayer.addView(heroBlock, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.58f).toInt(), wrap(), Gravity.TOP or Gravity.START).apply {
+            leftMargin = safeH; topMargin = safeV + 92.dp
+        })
+        fun nixRow() = HomeRow(this).apply {
+            setPadding(safeH, 12.dp, safeH, 6.dp)
+            spacing = 18.dp
+            verticalExit = { dir, idx -> rowExit(this, dir, idx) }
+            onCellFocused = { idx -> onRowCellFocused(this, idx) }
+        }
+        channelsHeader = rowHeader("Chaînes favorites"); channelsRow = nixRow()
+        resumeHeader = rowHeader("Reprendre"); resumeRow = nixRow()
+        liveHeader = rowHeader("En direct"); liveRow = nixRow()
+        favHeader = rowHeader("Applications")
         favRow = HomeRow(this).apply {
             // Each card reserves its focus-glow margin (TileCell.GLOW_PAD) below the art, so the
             // bottom padding is smaller than the top: the cards sit visually centred in the dock.
-            setPadding(18.dp, 18.dp, 18.dp, (18 - TileCell.GLOW_PAD).coerceAtLeast(0).dp)
+            setPadding(18.dp, 12.dp, 18.dp, 6.dp)
             spacing = 18.dp
             verticalExit = { dir, idx -> rowExit(this, dir, idx) }
             onCellFocused = { idx -> onRowCellFocused(this, idx) }
@@ -616,24 +696,28 @@ class MainActivity : Activity() {
             addView(favRow, FrameLayout.LayoutParams(match(), wrap()))
             addView(grid, FrameLayout.LayoutParams(match(), match()))
         }
-        recentsHeader = rowHeader("Recently Used")
+        recentsHeader = rowHeader("Utilisées récemment")
         recentsRow = HomeRow(this).apply {
             setPadding(safeH, 12.dp, safeH, 6.dp)
             spacing = 14.dp
             verticalExit = { dir, idx -> rowExit(this, dir, idx) }
             onCellFocused = { idx -> onRowCellFocused(this, idx) }
         }
-        appsHeader = rowHeader("Apps")
+        appsHeader = rowHeader("Applis")
         appsRow = HomeRow(this).apply {
             setPadding(safeH, 12.dp, safeH, 6.dp)
             spacing = 14.dp
             verticalExit = { dir, idx -> rowExit(this, dir, idx) }
             onCellFocused = { idx -> onRowCellFocused(this, idx) }
         }
-        column.addView(heroTitle, LinearLayout.LayoutParams(match(), wrap()))
-        column.addView(hint, LinearLayout.LayoutParams(match(), wrap()))
+        for ((h, r) in listOf(channelsHeader to channelsRow, liveHeader to liveRow, resumeHeader to resumeRow)) {
+            column.addView(h, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 12.dp })
+            column.addView(r, LinearLayout.LayoutParams(match(), wrap()))
+            h.visibility = View.GONE; r.visibility = View.GONE
+        }
+        column.addView(favHeader, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 12.dp })
         column.addView(dock, LinearLayout.LayoutParams(match(), wrap()).apply {
-            leftMargin = safeH - 18.dp; rightMargin = safeH - 18.dp; topMargin = 14.dp
+            leftMargin = safeH - 18.dp; rightMargin = safeH - 18.dp
         })
         column.addView(recentsHeader, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 22.dp })
         column.addView(recentsRow, LinearLayout.LayoutParams(match(), wrap()))
@@ -653,7 +737,7 @@ class MainActivity : Activity() {
         val dlp = dock.layoutParams as LinearLayout.LayoutParams
         val dockH = if (prefs.homeGrid) screenH - (safeV + 96.dp) - 44.dp - dlp.topMargin - 20.dp else ViewGroup.LayoutParams.WRAP_CONTENT
         if (dlp.height != dockH) { dlp.height = dockH; dock.layoutParams = dlp }
-        val top = if (prefs.homeGrid) safeV + 96.dp else (screenH * (if (prefs.rowPosition == 0) 0.27f else 0.35f)).toInt()
+        val top = if (prefs.homeGrid) safeV + 96.dp else (screenH * 0.50f).toInt()
         if (lp.topMargin == top && lp.gravity == Gravity.TOP) return
         lp.gravity = Gravity.TOP; lp.topMargin = top; lp.bottomMargin = 0
         column.layoutParams = lp
@@ -669,15 +753,150 @@ class MainActivity : Activity() {
 
     /** The big title above the dock: the focused card's full name (never cut, whatever the card shows). */
     private fun updateHero(cell: TileCell?) {
-        val name = cell?.let { it.entry?.label ?: it.contentDescription?.toString() } ?: return
+        cell ?: return
+        val item = cell.media
+        heroItem = item
+        val name = if (item != null) NixCardArt.heroTitle(item) else cell.entry?.label ?: cell.contentDescription?.toString() ?: return
         if (heroTitle.text != name) {
             heroTitle.text = name
             if (Style.animFactor > 0f) {
-                heroTitle.alpha = 0.35f
-                heroTitle.animate().alpha(1f).setDuration(Style.dur(160)).setInterpolator(Style.easeOut).start()
+                heroBlock.alpha = 0.25f
+                heroBlock.translationY = 6f.dp
+                heroBlock.animate().alpha(1f).translationY(0f).setDuration(Style.dur(220)).setInterpolator(Style.easeOut).start()
             }
         }
+        refreshHeroDetails()
         updateGlow(cell)
+        scheduleBackdrop(cell)
+    }
+
+    /** Ligne d'infos, résumé et avancement du bandeau (aussi rappelé chaque minute). */
+    private fun refreshHeroDetails() {
+        val item = heroItem
+        val now = com.auratv.launcher.nixtv.NixClock.now()
+        val meta = if (item != null) NixCardArt.metaLine(item, now) else ""
+        heroMeta.text = meta
+        heroMeta.visibility = if (meta.isEmpty()) View.GONE else View.VISIBLE
+        val desc = when {
+            item == null -> ""
+            item.description.isNotEmpty() -> item.description
+            item.isChannel && item.next.isNotEmpty() -> "Ensuite : ${item.next}"
+            else -> ""
+        }
+        heroDesc.text = desc
+        heroDesc.visibility = if (desc.isEmpty()) View.GONE else View.VISIBLE
+        val p = item?.progress(now)
+        heroProgress.visibility = if (p != null) View.VISIBLE else View.GONE
+        if (p != null) heroProgress.progress = p
+    }
+
+    // ---- grand fond flouté
+
+    private var pendingBackdrop: TileCell? = null
+    private val backdropRunnable = Runnable { pendingBackdrop?.let { applyBackdrop(it) } }
+
+    /** Le fond change quand la sélection se pose (pas à chaque carte traversée en rafale). */
+    private fun scheduleBackdrop(cell: TileCell) {
+        pendingBackdrop = cell
+        Bg.main.removeCallbacks(backdropRunnable)
+        Bg.main.postDelayed(backdropRunnable, if (heroBackdrop.hasImage) 140 else 0)
+    }
+
+    private fun applyBackdrop(cell: TileCell) {
+        if (!prefs.heroBackdrop || prefs.homeGrid) { heroBackdrop.show(null, 0); return }
+        val item = cell.media
+        val key = item?.let { "nix:${it.key}:${it.backdrop.ifEmpty { it.image }}" } ?: "app:${cellKey(cell)}"
+        if (key == backdropKey) return
+        backdropKey = key
+        BlurCache.get(key)?.let { heroBackdrop.show(it, Style.dur(450)); return }
+        fun blurAndShow(src: android.graphics.Bitmap?, logo: Boolean) {
+            if (src == null) { if (backdropKey == key) heroBackdrop.show(null, Style.dur(300)); return }
+            Bg.decode.execute {
+                val b = com.auratv.launcher.nixtv.SoftBlur.of(src, zoomLogo = logo)
+                Bg.main.post {
+                    if (b != null) BlurCache.put(key, b)
+                    if (backdropKey == key && !isDestroyed) heroBackdrop.show(b, Style.dur(450))
+                }
+            }
+        }
+        if (item != null && item.backdrop.isNotEmpty()) {
+            val now = nixImages.get(item.backdrop, 320, 180, true) { b -> if (backdropKey == key) blurAndShow(b ?: cell.tile.bitmap, false) }
+            if (now != null) blurAndShow(now, false)
+        } else if (item != null) {
+            blurAndShow(nixArt(cell)?.image, logo = item.isChannel || item.isMatch)
+        } else {
+            blurAndShow(cell.tile.bitmap, logo = false)
+        }
+    }
+
+    private fun nixArt(cell: TileCell): NixCardArt? = cell.nixArt
+
+    // ---- rangées NixTV
+
+    private val nixListener = com.auratv.launcher.nixtv.NixTvSource.Listener { snap ->
+        nix = snap
+        bindNixRows()
+    }
+
+    /** (Re)construit les rangées NixTV ; les cartes déjà là sont réutilisées (pas de clignotement). */
+    private fun bindNixRows() {
+        if (kidsHome != null) return
+        val show = prefs.nixRows && !prefs.homeGrid
+        val focusedKey = (currentFocus as? TileCell)?.let { cellKey(it) }
+        val hadNix = channelsRow.cellCount + liveRow.cellCount + resumeRow.cellCount > 0
+        val used = HashSet<String>()
+        fun fill(header: TextView, row: HomeRow, items: List<com.auratv.launcher.nixtv.NixItem>, w: Int, h: Int) {
+            val list = if (show) items else emptyList()
+            row.setCells(list.map { nixCell(it, w, h).also { c -> used += cellKey(c) } })
+            val vis = if (list.isEmpty()) View.GONE else View.VISIBLE
+            header.visibility = vis; row.visibility = vis
+        }
+        val cw = 196.dp; val ch = cw * 9 / 16
+        fill(channelsHeader, channelsRow, nix.channels, cw, ch)
+        fill(liveHeader, liveRow, nix.live, 230.dp, 230.dp * 9 / 16)
+        fill(resumeHeader, resumeRow, nix.resume, 104.dp, 156.dp)
+        nixCells.keys.retainAll(used)
+        val hasNix = used.isNotEmpty()
+        favHeader.visibility = if (prefs.homeGrid) View.GONE else View.VISIBLE
+        if (overlays.isNotEmpty()) return
+        if (focusedKey != null && focusedKey.startsWith("nix:")) {
+            val again = visibleRows().flatMap { r -> (0 until r.cellCount).mapNotNull { r.cellAt(it) } }.firstOrNull { cellKey(it) == focusedKey }
+            if (again != null) { if (!again.isFocused) again.requestFocus(); updateHero(again) } else focusTop()
+        } else if (!hadNix && hasNix && (currentFocus == null || rowOf(currentFocus) === favRow) && prefs.lastLaunchedKey.isEmpty()) {
+            // Premier affichage des rangées : on commence sur la première chaîne.
+            column.post { focusTop() }
+        } else (currentFocus as? TileCell)?.let { rowOf(it)?.let { r -> ensureRowVisible(r) } }
+    }
+
+    private fun nixCell(item: com.auratv.launcher.nixtv.NixItem, w: Int, h: Int): TileCell {
+        val k = "${item.key}@$w"
+        val c = nixCells[k] ?: TileCell(this, null, TileView.KIND_APP).also { cell ->
+            cell.bindSize(w, h, showLabel = item.isChannel)
+            cell.setOnClickListener { cell.media?.let { openNix(it) } }
+            cell.setOnLongClickListener { cell.media?.let { openNix(it) }; true }
+            nixCells[k] = cell
+        }
+        (c.parent as? ViewGroup)?.removeView(c)
+        if (c.media != item) {
+            val art = NixCardArt(c.tile, item)
+            c.media = item
+            c.nixArt = art
+            c.contentDescription = item.title
+            c.label.text = NixCardArt.caption(item)
+            c.tile.painter = art::draw
+            val img = item.image
+            if (img.isNotEmpty()) nixImages.get(img, w, h, opaque = item.isVod) { b -> if (c.media === item) { art.image = b; if (c.isFocused) scheduleBackdrop(c) } }
+                ?.let { art.image = it }
+        }
+        return c
+    }
+
+    fun nixConnected() = !nix.isEmpty
+
+    private fun openNix(item: com.auratv.launcher.nixtv.NixItem) {
+        if (family.active) return
+        if (com.auratv.launcher.nixtv.NixTvLauncher.open(this, item)) prefs.lastLaunchedKey = "nix:${item.key}"
+        else toast("NixTV n’est pas disponible")
     }
 
     /** Ambient glow in the focused card's own colour (computed once per app from its artwork). */
@@ -705,22 +924,41 @@ class MainActivity : Activity() {
 
     private fun rowFraction(idx: Int, count: Int) = if (count <= 1) 0f else idx * 2f / (count - 1) - 1f
 
-    /** "Good Evening" etc. Re-evaluated whenever Home becomes visible and on each hour boundary. */
+    /** "Bonsoir" etc. Re-evaluated whenever Home becomes visible and on each hour boundary. */
     private val greetingTick = Runnable { updateGreeting() }
 
     /** Our own minute tick for the TextClocks (some TVs stop sending ACTION_TIME_TICK). */
     private val clockTicker = MinuteTicker {
         // Re-setting a TextClock's format makes it re-read the time.
         for (c in listOf(clock, ampm, date)) c.format12Hour = c.format12Hour
+        // Avancement des programmes : recalculé à l'heure qu'il est, sans relire NixTV.
+        if (::channelsRow.isInitialized) {
+            for (r in listOf(channelsRow, liveRow)) for (i in 0 until r.cellCount) r.cellAt(i)?.tile?.invalidate()
+            refreshHeroDetails()
+            updateWeather()
+        }
+    }
+
+    private fun updateWeather() {
+        val w = com.auratv.launcher.weather.Weather.label(prefs)
+        weatherText.text = w
+        weatherText.visibility = if (w.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** Ville changée dans les paramètres : nouvelle météo tout de suite. */
+    fun refreshWeather(force: Boolean = false) {
+        updateWeather()
+        com.auratv.launcher.weather.Weather.refreshIfStale(this, prefs, force) { if (!isDestroyed) updateWeather() }
     }
 
     private fun updateGreeting() {
-        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val h = java.util.Calendar.getInstance().apply { timeInMillis = com.auratv.launcher.nixtv.NixClock.now() }
+            .get(java.util.Calendar.HOUR_OF_DAY)
         greeting.text = when (h) {
-            in 5..11 -> "Good Morning"
-            in 12..16 -> "Good Afternoon"
-            in 17..21 -> "Good Evening"
-            else -> "Good Night"
+            in 5..11 -> "Bonjour"
+            in 12..16 -> "Bon après-midi"
+            in 17..21 -> "Bonsoir"
+            else -> "Bonne nuit"
         }
         Bg.main.removeCallbacks(greetingTick)
         val cal = java.util.Calendar.getInstance()
@@ -754,11 +992,19 @@ class MainActivity : Activity() {
         greeting.setTextColor(Style.withAlpha(t.text, 205))
         greeting.visibility = if (prefs.showGreeting) View.VISIBLE else View.GONE
         heroTitle.setTextColor(t.text)
+        heroMeta.setTextColor(Style.withAlpha(t.text, 225))
+        heroDesc.setTextColor(Style.withAlpha(t.text, 190))
+        weatherText.setTextColor(Style.withAlpha(t.text, 215))
+        heroProgress.invalidate()
+        heroBackdrop.onThemeChanged()
+        heroBackdrop.visibility = if (prefs.heroBackdrop && !prefs.homeGrid) View.VISIBLE else View.GONE
         hint.setTextColor(Style.withAlpha(t.text, 205))
         chipKids.visibility = if (prefs.showKidsChip) View.VISIBLE else View.GONE
         listOf(chipApps, chipWifi, chipKids, chipSettings).forEach { it.invalidate() }
-        dock.background = Style.dockBackground(backdrop)
+        // Rangées : la bande vitrée n'existe plus qu'en grille ; sinon toutes les rangées se ressemblent.
+        dock.background = if (prefs.homeGrid) Style.dockBackground(backdrop) else null
         appsHeader.setTextColor(Style.withAlpha(t.text, 205))
+        for (h in listOf(favHeader, channelsHeader, resumeHeader, liveHeader)) h.setTextColor(Style.withAlpha(t.text, 205))
         recentsHeader.setTextColor(Style.withAlpha(t.text, 205))
         updateGreeting()
 
@@ -767,7 +1013,7 @@ class MainActivity : Activity() {
         allAppsCell?.applyTheme()
         favAllAppsCell?.applyTheme()
         addCell?.applyTheme()
-        if (rebind) bindRows()
+        if (rebind) { bindRows(); bindNixRows() }
         overlays.forEach { if (it !is SettingsPanel) it.onThemeChanged() }
         (currentFocus as? TileCell)?.let { updateGlow(it) } ?: if (glow && glowColors.isEmpty()) glowView.setGlowColor(neutralGlow(), 0) else Unit
     }
@@ -861,7 +1107,7 @@ class MainActivity : Activity() {
             (add.parent as? ViewGroup)?.removeView(add)
             favCells.add(add)
 
-            // Second row: recently used apps, ending with an "All Apps" card. With no recently used apps
+            // Second row: recently used apps, ending with an "Toutes les applis" card. With no recently used apps
             // there is no near-empty second row: All Apps ends the favourites row instead.
             val maxRecents = 7
             val recents = if (prefs.showRecentsRow) recentEntries.filter { it.key !in hidden }.take(maxRecents) else emptyList()
@@ -921,12 +1167,21 @@ class MainActivity : Activity() {
         maybeReportFullyDrawn()
     }
 
-    private fun cellKey(c: TileCell): String = c.entry?.key ?: if (c === addCell) "add" else "all"
+    private fun cellKey(c: TileCell): String = c.media?.let { "nix:${it.key}" } ?: c.entry?.key ?: if (c === addCell) "add" else "all"
+
+    /** Toutes les rangées, de haut en bas. */
+    private fun allRows(): List<HomeRow> = listOf(channelsRow, liveRow, resumeRow, favRow, recentsRow, appsRow)
 
     private fun visibleRows(): List<HomeRow> =
-        listOf(favRow, recentsRow, appsRow).filter { it.visibility == View.VISIBLE && it.cellCount > 0 }
+        allRows().filter { it.visibility == View.VISIBLE && it.cellCount > 0 }
 
-    private fun rowOf(v: View?): HomeRow? = listOf(favRow, recentsRow, appsRow).firstOrNull { v != null && v.parent === it.strip }
+    private fun rowOf(v: View?): HomeRow? = allRows().firstOrNull { v != null && v.parent === it.strip }
+
+    /** Le titre au-dessus d'une rangée (ou le dock lui-même pour les applis favorites). */
+    private fun rowTop(row: HomeRow): View = when (row) {
+        channelsRow -> channelsHeader; liveRow -> liveHeader; resumeRow -> resumeHeader
+        favRow -> favHeader; recentsRow -> recentsHeader; else -> appsHeader
+    }
 
     /** UP/DOWN between rows: nearest tile by horizontal position; UP from the top row → settings. */
     private fun rowExit(row: HomeRow, dir: Int, idx: Int): View? {
@@ -953,15 +1208,23 @@ class MainActivity : Activity() {
     }
 
     /** With several rows on a small TV canvas, slide the column up just enough to show the focused row. */
+    /**
+     * La rangée sélectionnée monte juste sous le bandeau (son titre à la place de la première
+     * rangée) ; celles du dessus s'effacent pour ne jamais passer sous le grand titre.
+     */
     private fun ensureRowVisible(row: HomeRow) {
-        if (row === favRow) {
-            if (column.translationY != 0f) column.animate().translationY(0f).setDuration(Style.dur(FocusSpec.SCROLL_MS)).setInterpolator(Style.easeOut).start()
-            return
+        val first = visibleRows().firstOrNull() ?: return
+        fun anchorOf(r: HomeRow): View = rowTop(r).takeIf { it.visibility == View.VISIBLE } ?: if (r === favRow) dock else r
+        val anchor = anchorOf(row)
+        val firstAnchor = anchorOf(first)
+        val target = (firstAnchor.top - anchor.top).toFloat().coerceAtMost(0f)
+        val d = Style.dur(FocusSpec.SCROLL_MS)
+        if (target != column.translationY) column.animate().translationY(target).setDuration(d).setInterpolator(Style.easeOut).start()
+        for (i in 0 until column.childCount) {
+            val v = column.getChildAt(i)
+            val a = if (v.top < anchor.top) 0f else 1f
+            if (v.alpha != a) v.animate().alpha(a).setDuration(d).start()
         }
-        val bottomLimit = homeLayer.height - safeV
-        val rowBottom = column.top + row.bottom // layout position, ignoring the current translation
-        val needed = (bottomLimit - rowBottom).toFloat().coerceAtMost(0f)
-        if (needed != column.translationY) column.animate().translationY(needed).setDuration(Style.dur(FocusSpec.SCROLL_MS)).setInterpolator(Style.easeOut).start()
     }
 
     private var lastFavIndex = 0
@@ -983,7 +1246,7 @@ class MainActivity : Activity() {
         if (e == null) return
         if (inFav && !prefs.homeGrid) lastFavIndex = favRow.indexOf(currentFocus ?: return).coerceAtLeast(0)
         if (moveKey != null) {
-            hint.text = "Moving ${e.label}   ·   ◀ ▶ to reposition, Select to finish"
+            hint.text = "Déplacement de ${e.label}   ·   ◀ ▶ pour déplacer, OK pour terminer"
             hint.visibility = View.VISIBLE
         }
     }
@@ -1062,7 +1325,7 @@ class MainActivity : Activity() {
         bindRows()
         if (overlays.isEmpty() && !fav) focusFavorites(keepIndex = true)
         (overlays.lastOrNull() as? AllAppsOverlay)?.rebuild()
-        toast(if (fav) "${e.label} added to Favourites" else "${e.label} removed from Favourites")
+        toast(if (fav) "${e.label} ajoutée aux favoris" else "${e.label} retirée des favoris")
     }
 
     fun setHidden(e: AppEntry, hide: Boolean) {
@@ -1073,7 +1336,7 @@ class MainActivity : Activity() {
         bindRows()
         overlays.forEach { if (it is AllAppsOverlay) it.rebuild() }
         if (hide && overlays.isEmpty()) focusFavorites(keepIndex = true)
-        toast(if (hide) "${e.label} hidden" else "${e.label} is visible again")
+        toast(if (hide) "${e.label} masquée" else "${e.label} est de nouveau visible")
     }
 
     fun resetFavorites() {
@@ -1188,7 +1451,7 @@ class MainActivity : Activity() {
             recreate()
         }
         if (repo.apps.none { it.packageName in family.allowed }) {
-            toast("Choose apps kids can see first")
+            toast("Choisissez d’abord les applis visibles par les enfants")
             return
         }
         if (family.hasPin) start() else pin.set(start)
@@ -1237,7 +1500,7 @@ class MainActivity : Activity() {
                 return
             } catch (_: Exception) {}
         }
-        toast("System settings are not available")
+        toast("Les réglages de la télé ne sont pas disponibles")
     }
 
     // =====================================================================
@@ -1261,7 +1524,7 @@ class MainActivity : Activity() {
         if (family.active) return false
         val app = repo.apps.firstOrNull { it.packageName == pkg }
         if (app != null) return repo.launch(app, null)
-        toast("App unavailable")
+        toast("Appli indisponible")
         return false
     }
 
@@ -1337,8 +1600,8 @@ class MainActivity : Activity() {
         when {
             top != null -> if (!top.onBack()) closeOverlay(top)
             moveKey != null -> endMove()
-            // A launcher never exits on Back: return focus to the start of the favourites row.
-            else -> focusFavorites()
+            // Un lanceur ne se ferme jamais avec Retour : la sélection revient au début de l'accueil.
+            else -> focusTop()
         }
     }
 
@@ -1370,16 +1633,16 @@ class MainActivity : Activity() {
     }
 
     fun importWallpaper(f: File, done: () -> Unit) {
-        toast("Importing ${f.name}…")
+        toast("Import de ${f.name}…")
         val dm = resources.displayMetrics
         Bg.decode.execute {
             val (iw, ih) = DecodeSize.forScreen(maxOf(dm.widthPixels, dm.heightPixels), minOf(dm.widthPixels, dm.heightPixels))
             val id = try { wallpaper.catalog.import(f, iw, ih) } catch (t: Throwable) { null }
             Bg.main.post {
-                if (id == null) { toast("Couldn't read ${f.name}"); return@post }
+                if (id == null) { toast("Impossible de lire ${f.name}"); return@post }
                 if (id !in prefs.importedWallpapers) prefs.importedWallpapers = prefs.importedWallpapers + id
                 wallpaper.select(id)
-                toast("Wallpaper imported")
+                toast("Fond d’écran importé")
                 done()
             }
         }
@@ -1417,7 +1680,7 @@ class MainActivity : Activity() {
         val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
         val p = pendingPermission
         pendingPermission = null
-        if (ok) p?.invoke() else toast("Storage access is needed to read your images and videos")
+        if (ok) p?.invoke() else toast("L’accès au stockage est nécessaire pour lire vos images et vidéos")
     }
 
     fun backupFile(): File {
@@ -1453,7 +1716,7 @@ class MainActivity : Activity() {
     fun pickBackupDocument(intent: Intent, export: Boolean) {
         try {
             startActivityForResult(intent, if (export) REQ_EXPORT else REQ_IMPORT)
-        } catch (_: RuntimeException) { toast("File picker unavailable. Use a connected USB drive.") }
+        } catch (_: RuntimeException) { toast("Sélecteur de fichiers indisponible. Utilisez une clé USB branchée.") }
     }
 
     @Deprecated("Android activity result callback")
@@ -1462,10 +1725,10 @@ class MainActivity : Activity() {
         if (resultCode != RESULT_OK || requestCode !in setOf(REQ_EXPORT, REQ_IMPORT) || family.active) return
         val uri = data?.data?.takeIf { it.scheme == "content" } ?: return
         if (requestCode == REQ_EXPORT) writeBackup("selected file") { json ->
-            val output = contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open file")
+            val output = contentResolver.openOutputStream(uri, "wt") ?: error("Impossible d’ouvrir le fichier")
             output.use { it.write(json.toByteArray(Charsets.UTF_8)) }
         } else withSettingsAccess {
-            readBackup { contentResolver.openInputStream(uri)?.use(BackupFiles::read) ?: error("Cannot open file") }
+            readBackup { contentResolver.openInputStream(uri)?.use(BackupFiles::read) ?: error("Impossible d’ouvrir le fichier") }
         }
     }
 
@@ -1473,7 +1736,7 @@ class MainActivity : Activity() {
         val json = prefs.toJson().toString(2)
         Bg.apps.execute {
             val result = runCatching { write(json) }
-            Bg.main.post { toast(if (result.isSuccess) "Saved to $destination" else "Backup failed: ${result.exceptionOrNull()?.message}") }
+            Bg.main.post { toast(if (result.isSuccess) "Enregistré dans $destination" else "Échec de la sauvegarde : ${result.exceptionOrNull()?.message}") }
         }
     }
 
@@ -1484,16 +1747,16 @@ class MainActivity : Activity() {
                 if (isFinishing || isDestroyed || family.active) return@post
                 try {
                     val json = result.getOrThrow()
-                    require(json.optString("format") == "aura-tv-backup" && json.has("values")) { "Invalid GlowHome backup" }
-                    openOverlay(ConfirmOverlay(this, "Restore settings?", "Replace your current launcher settings with this backup?",
-                        listOf("Restore" to {
+                    require(json.optString("format") == "aura-tv-backup" && json.has("values")) { "Sauvegarde NixTV Home invalide" }
+                    openOverlay(ConfirmOverlay(this, "Restaurer les réglages ?", "Remplacer les réglages actuels du lanceur par cette sauvegarde ?",
+                        listOf("Restaurer" to {
                             try {
                                 val count = prefs.restoreJson(json)
                                 reloadEverything()
-                                toast("Restored $count settings")
-                            } catch (e: Exception) { toast(e.message ?: "Invalid backup") }
-                        }, "Cancel" to {})))
-                } catch (e: Exception) { toast(e.message ?: "Cannot read backup") }
+                                toast("$count réglages restaurés")
+                            } catch (e: Exception) { toast(e.message ?: "Sauvegarde invalide") }
+                        }, "Annuler" to {})))
+                } catch (e: Exception) { toast(e.message ?: "Impossible de lire la sauvegarde") }
             }
         }
     }
@@ -1504,7 +1767,7 @@ class MainActivity : Activity() {
         prefs.favoritesSeeded = true
         prefs.knownApps = repo.apps.map { it.key }
         reloadEverything()
-        toast("GlowHome TV has been reset")
+        toast("NixTV Home a été réinitialisé")
     }
 
     private fun reloadEverything() {
@@ -1529,10 +1792,10 @@ class MainActivity : Activity() {
         private const val REQ_HOME_ROLE = 9
         private const val HOME_PROMPT_DELAY_MS = 1_500L
         private const val SETUP_RETURN_MS = 120_000L
-        const val WIFI_NAME_HEADING = "Show your Wi-Fi name?"
-        const val WIFI_NAME_MESSAGE = "Android asks for location permission before any app can read the name of " +
-            "your Wi-Fi network. GlowHome needs it only to show your Wi-Fi name on Home and never uses your location.\n" +
-            "If you'd rather not, choose Skip, or \u201cDon't allow\u201d on the next screen. GlowHome works the same; " +
-            "the chip just says \u201cWi-Fi\u201d."
+        const val WIFI_NAME_HEADING = "Afficher le nom de votre Wi-Fi ?"
+        const val WIFI_NAME_MESSAGE = "Android demande l’autorisation de localisation avant qu’une appli puisse lire le nom de " +
+            "votre réseau Wi-Fi. NixTV Home s’en sert uniquement pour afficher ce nom sur l’accueil et n’utilise jamais votre position.\n" +
+            "Si vous préférez, choisissez Passer, ou \u201cNe pas autoriser\u201d à l’écran suivant. NixTV Home fonctionne pareil ; " +
+            "le bouton affiche simplement \u201cWi-Fi\u201d."
     }
 }

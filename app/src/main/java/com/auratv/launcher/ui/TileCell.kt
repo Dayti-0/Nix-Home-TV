@@ -35,6 +35,9 @@ class TileCell(context: Context, val entry: AppEntry?, kind: Int) : FrameLayout(
         ellipsize = TextUtils.TruncateAt.END
     }
     var focusListener: ((TileCell, Boolean) -> Unit)? = null
+    /** Carte d'une rangée NixTV (chaîne, film, match) ; null pour une appli. */
+    var media: com.auratv.launcher.nixtv.NixItem? = null
+    var nixArt: NixCardArt? = null
     private var showOuterLabel = true
 
     init {
@@ -48,7 +51,7 @@ class TileCell(context: Context, val entry: AppEntry?, kind: Int) : FrameLayout(
         addView(glow)
         addView(tile)
         addView(label)
-        val name = entry?.label ?: when (kind) { TileView.KIND_ADD -> "Add"; TileView.KIND_ALL_APPS -> "All Apps"; else -> "" }
+        val name = entry?.label ?: when (kind) { TileView.KIND_ADD -> "Ajouter"; TileView.KIND_ALL_APPS -> "Toutes les applis"; else -> "" }
         tile.label = name
         label.text = name
         contentDescription = name

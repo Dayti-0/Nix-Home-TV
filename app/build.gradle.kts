@@ -10,13 +10,13 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.auratv.launcher"
+        applicationId = "tv.nixtv.launcher"
         // API 22 (Android 5.1) keeps the door open for older Android TV boxes;
         // the primary target (Fire TV Stick 4K, Fire OS 6) is API 25.
         minSdk = 22
         targetSdk = 34
-        versionCode = 21
-        versionName = "0.8.1"
+        versionCode = 100
+        versionName = "1.0.0"
         // Fire TV Stick 4K is armeabi-v7a, but there is no native code, so the APK is ABI-neutral.
     }
 
@@ -25,9 +25,16 @@ android {
         // (falls back to the debug key if the keystore is absent so the build never breaks).
         // Passwords live in keystore/signing.properties, which (like the key) is never committed.
         create("release") {
-            val ks = rootProject.file("keystore/aura-release.jks")
+            // CI (workflow release.yml): the key comes from the NIXTV_KEYSTORE_* secrets.
+            val envKs = System.getenv("NIXTV_KEYSTORE_FILE")?.let { file(it) }
+            val ks = envKs ?: rootProject.file("keystore/aura-release.jks")
             val creds = rootProject.file("keystore/signing.properties")
-            if (ks.exists() && creds.exists()) {
+            if (envKs != null && envKs.exists()) {
+                storeFile = envKs
+                storePassword = System.getenv("NIXTV_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NIXTV_KEY_ALIAS") ?: "nixtv"
+                keyPassword = System.getenv("NIXTV_KEY_PASSWORD") ?: System.getenv("NIXTV_KEYSTORE_PASSWORD")
+            } else if (ks.exists() && creds.exists()) {
                 val p = Properties().apply { creds.inputStream().use { load(it) } }
                 storeFile = ks
                 storePassword = p.getProperty("storePassword")
@@ -71,6 +78,13 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric: the NixTV rows and the Home screenshots run against real Android resources.
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { t ->
+            t.systemProperty("nixtv.screenshots", rootProject.file("docs/ecrans").absolutePath)
+            // Même miroir pour les gros fichiers Android que Robolectric télécharge lui-même.
+            System.getenv("MAVEN_MIRROR")?.let { t.systemProperty("robolectric.dependency.repo.url", it) }
+        }
     }
     lint {
         abortOnError = false
@@ -81,5 +95,6 @@ dependencies {
     // Intentionally no AndroidX / Leanback / Play Services: the launcher is built on framework
     // Views only to keep cold start, APK size and RAM as low as possible.
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303") // real JSON parsing for the photo-feed tests (Android's is a stub on the JVM)
+    testImplementation("org.json:json:20240303")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

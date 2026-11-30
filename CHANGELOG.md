@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0 — NixTV Home (2026-11-30)
+
+Code de version 100. Premier lanceur NixTV, dérivé de GlowHome TV 0.8.1.
+
+- **Nouvel identifiant** `tv.nixtv.launcher`, nom « NixTV Home » : il s’installe à côté de GlowHome et de Projectivy.
+- **Rangées NixTV** en haut de l’accueil : chaînes favorites (logo, programme en cours, barre d’avancement), matchs en direct, « Reprendre » (affiches et avancement). Lecture seule dans le fournisseur de NixTV (`tv.nextv.app.launcher`), mise à jour dès que NixTV signale un changement. Un clic ouvre la chaîne ou le film directement dans NixTV. Sans NixTV ou avec une version trop ancienne, rien ne s’affiche et rien ne plante. Contrat : `docs/CONTRAT-NIXTV.md`.
+- **Nouvel accueil** : grand fond flouté tiré de l’élément sélectionné (flou pré-calculé sur 96×54 points), titre et programme en grand, résumé, barre d’avancement, rangées qui glissent sous le bandeau. Thème « NixTV » par défaut, heure sur 24 h.
+- **Météo discrète** à côté de la date (Paramètres → NixTV → Météo ; Open-Meteo, désactivée tant qu’aucune ville n’est choisie).
+- **Interface en français**, dates comprises.
+- Retiré : la grille de toutes les applis sur l’accueil et le choix de position du dock. Bouton Mode enfants caché par défaut (réactivable dans Apparence).
+- Tests : lecture réelle d’un faux fournisseur NixTV, refus des images avec identifiants, intent d’ouverture, captures d’écran de l’accueil (`docs/ecrans`).
+- Publication : workflow `release/vX.Y.Z` → version GitHub avec `.apk` et `.sha256` (`docs/PUBLICATION.md`).
+
 ## 0.8.1 — Hide Amazon Home while switching (2026-11-27)
 
 Version code 21.

@@ -42,7 +42,7 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         visibility = if (activity.prefs.showDate) View.VISIBLE else View.GONE
     }
     private val exit = TextView(activity).apply {
-        text = "Grown-ups"
+        text = "Parents"
         typeface = Style.MEDIUM
         sizeDp(18f)
         gravity = Gravity.CENTER
@@ -238,7 +238,7 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         val target = next.indexOfFirst { it.packageName == previous }.coerceAtLeast(0)
         if (useGrid) grid.setCells(cells) else row.setCells(cells)
         selected = target
-        title.text = next.getOrNull(target)?.label ?: "No apps selected"
+        title.text = next.getOrNull(target)?.label ?: "Aucune appli choisie"
         dock.visibility = if (next.isEmpty()) View.GONE else View.VISIBLE
         val focusTarget = if (keepExit || next.isEmpty()) exit else cellAt(target)
         if (focusTarget != null && !focusTarget.requestFocus() && hasWindowFocus()) {

@@ -56,7 +56,7 @@ class GearButton(context: Context) : View(context) {
         isFocusable = true
         isClickable = true
         if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
-        contentDescription = "Settings"
+        contentDescription = "Paramètres"
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -151,7 +151,7 @@ class EdgeSafeScrollView(context: Context, private val focusMargin: Int, private
 }
 
 /**
- * Pill-shaped quick action on Home ("All Apps", the Wi-Fi network, "Kids Mode", "Settings"): a drawn glyph and a
+ * Pill-shaped quick action on Home ("Toutes les applis", the Wi-Fi network, "Mode enfants", "Paramètres"): a drawn glyph and a
  * short label. Focused = filled with the theme text colour (dark glyph), slightly enlarged.
  */
 class ChipButton(context: Context, private val icon: Int, text: String) : View(context) {

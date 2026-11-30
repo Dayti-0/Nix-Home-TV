@@ -9,7 +9,7 @@ object AppOrdering {
 
     /** Launchers and vendor maintenance screens that have no place in the app catalog. */
     val NEVER_SHOW = setOf(
-        "com.auratv.launcher", "com.amazon.tv.launcher",
+        "com.auratv.launcher", "tv.nixtv.launcher", "com.amazon.tv.launcher",
         "com.tcl.rc.ota", "com.tcl.tcl_bt_rcu_service", "com.tcl.framework.custom",
         "com.tcl.initsetup", "com.tcl.useragreement",
     )
@@ -25,7 +25,7 @@ object AppOrdering {
      * This is *not* an app list — apps are always discovered from PackageManager.
      */
     private val SEED_PRIORITY = listOf(
-        "com.netflix", "youtube", "com.amazon.firebat", "com.amazon.avod", "disney", "hotstar",
+        "tv.nextv.app", "com.netflix", "youtube", "com.amazon.firebat", "com.amazon.avod", "disney", "hotstar",
         "hulu", "hbo", "com.wbd", "primevideo", "appletv", "plex", "jellyfin", "kodi", "stremio",
         "spotify", "twitch", "downloader",
     )

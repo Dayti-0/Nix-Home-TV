@@ -22,7 +22,7 @@ import subprocess
 import sys
 import time
 
-PKG = "com.auratv.launcher"
+PKG = "tv.nixtv.launcher"
 ACT = PKG + "/.ui.MainActivity"
 
 

@@ -25,7 +25,7 @@ object HomeRedirect {
 
     /** Poll intervals (ms) while another app is in front; Aura in front uses the idle interval. */
     val SPEED_INTERVALS = longArrayOf(1000L, 500L, 300L)
-    val SPEED_NAMES = listOf("Battery saver · 1 s", "Balanced · 0.5 s", "Fast · 0.3 s")
+    val SPEED_NAMES = listOf("Économie · 1 s", "Équilibrée · 0,5 s", "Rapide · 0,3 s")
 
     data class Config(
         val enabled: Boolean = false,
@@ -34,7 +34,7 @@ object HomeRedirect {
         val bypassDoublePress: Boolean = true,
         val resident: Boolean = true,
         val instantMode: Boolean = false,
-        /** Debug builds only: treat another package as "Amazon Home" (emulator testing). */
+        /** Debug builds only: treat another package as "Accueil Amazon" (emulator testing). */
         val homePackage: String = RedirectPolicy.AMAZON_LAUNCHER,
         val mappings: Map<String, String> = emptyMap(),
         val kidsMode: Boolean = false,
@@ -159,7 +159,7 @@ object HomeRedirect {
 
     fun overlayCommand(ctx: Context) = "adb shell appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow"
 
-    /** Opens Android's "Display over other apps" screen for GlowHome, if this TV has one. */
+    /** Opens Android's "Superposition aux autres applis" screen for GlowHome, if this TV has one. */
     fun openOverlaySettings(activity: android.app.Activity): Boolean {
         if (Build.VERSION.SDK_INT < 23) return false
         val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${activity.packageName}"))

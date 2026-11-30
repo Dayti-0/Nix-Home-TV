@@ -1,0 +1,151 @@
+package com.auratv.launcher.nixtv
+
+import android.content.ContentResolver
+import android.content.Context
+import android.database.ContentObserver
+import android.database.Cursor
+import android.net.Uri
+import android.util.Log
+import com.auratv.launcher.util.Bg
+
+/**
+ * Lit les rangées de NixTV dans son fournisseur et prévient quand elles changent.
+ *
+ * Sans NixTV, avec un NixTV trop ancien (pas de fournisseur) ou en cas d'erreur, le résultat est
+ * simplement vide : les rangées ne s'affichent pas et rien ne plante.
+ */
+class NixTvSource(private val ctx: Context) {
+
+    fun interface Listener { fun onNixTv(snapshot: NixSnapshot) }
+
+    var snapshot: NixSnapshot = NixSnapshot.EMPTY
+        private set
+    private var listener: Listener? = null
+    private var token = 0
+    private var observing = false
+
+    /** Les changements arrivent souvent en rafale (guide des programmes) : une seule relecture. */
+    private val reload = Runnable { load() }
+
+    private val observer = object : ContentObserver(Bg.main) {
+        override fun onChange(selfChange: Boolean) = onChange(selfChange, null)
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            Bg.main.removeCallbacks(reload)
+            Bg.main.postDelayed(reload, 400)
+        }
+    }
+
+    fun start(l: Listener) {
+        listener = l
+        // Une relecture faite pendant que l'accueil était caché n'a prévenu personne : on repart de zéro.
+        snapshot = NixSnapshot.EMPTY
+        if (!observing) {
+            observing = try {
+                ctx.contentResolver.registerContentObserver(NixTvContract.BASE, true, observer); true
+            } catch (e: Exception) { false }
+        }
+        load()
+    }
+
+    fun stop() {
+        listener = null
+        Bg.main.removeCallbacks(reload)
+        if (observing) try { ctx.contentResolver.unregisterContentObserver(observer) } catch (_: Exception) {}
+        observing = false
+    }
+
+    /** Relit le fournisseur hors du fil principal, puis prévient sur le fil principal. */
+    fun load() {
+        val t = ++token
+        Bg.apps.execute {
+            val snap = read(ctx.contentResolver)
+            Bg.main.post {
+                if (t != token) return@post
+                val changed = snap != snapshot
+                snapshot = snap
+                if (changed) listener?.onNixTv(snap)
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "NixTvSource"
+        /** Pas plus de cartes par rangée : l'accueil reste léger sur une Fire TV Stick Lite. */
+        const val MAX_PER_ROW = 20
+
+        /** Lecture synchrone des trois rangées (appelée hors du fil principal). */
+        fun read(cr: ContentResolver): NixSnapshot {
+            val version = try {
+                cr.query(NixTvContract.uri(NixTvContract.PATH_INFO), null, null, null, null)?.use { c ->
+                    val i = c.getColumnIndex(NixTvContract.COL_VERSION)
+                    if (c.moveToFirst() && i >= 0) c.getInt(i) else NixTvContract.VERSION
+                }
+            } catch (e: Exception) { null }
+            // Pas de fournisseur (NixTV absent ou trop ancien) : on n'essaie pas plus loin.
+            if (version == null && !hasProvider(cr)) return NixSnapshot.EMPTY
+            return NixSnapshot(
+                channels = query(cr, NixTvContract.PATH_CHANNELS, NixTvContract.KIND_CHANNEL),
+                resume = query(cr, NixTvContract.PATH_RESUME, NixTvContract.KIND_MOVIE),
+                live = query(cr, NixTvContract.PATH_LIVE, NixTvContract.KIND_MATCH),
+            )
+        }
+
+        @Suppress("DEPRECATION") // close() n'existe qu'à partir d'Android 7 ; release() partout.
+        private fun hasProvider(cr: ContentResolver): Boolean = try {
+            cr.acquireUnstableContentProviderClient(NixTvContract.AUTHORITY)?.let { it.release(); true } ?: false
+        } catch (_: Exception) { false }
+
+        private fun query(cr: ContentResolver, path: String, defaultKind: String): List<NixItem> = try {
+            cr.query(NixTvContract.uri(path), null, null, null, null)?.use { parse(it, defaultKind) } ?: emptyList()
+        } catch (e: Exception) {
+            Log.w(TAG, "lecture de $path impossible: ${e.javaClass.simpleName}")
+            emptyList()
+        }
+
+        /** Transforme un curseur en éléments ; les lignes sans titre ou sans cible sont ignorées. */
+        fun parse(c: Cursor, defaultKind: String): List<NixItem> {
+            fun idx(n: String) = c.getColumnIndex(n)
+            val iId = idx(NixTvContract.COL_ID); val iKind = idx(NixTvContract.COL_KIND)
+            val iTitle = idx(NixTvContract.COL_TITLE); val iSub = idx(NixTvContract.COL_SUBTITLE)
+            val iDesc = idx(NixTvContract.COL_DESCRIPTION); val iNext = idx(NixTvContract.COL_NEXT)
+            val iImg = idx(NixTvContract.COL_IMAGE); val iBack = idx(NixTvContract.COL_BACKDROP)
+            val iStart = idx(NixTvContract.COL_START); val iEnd = idx(NixTvContract.COL_END)
+            val iPos = idx(NixTvContract.COL_POSITION); val iDur = idx(NixTvContract.COL_DURATION)
+            val iTarget = idx(NixTvContract.COL_TARGET)
+            if (iTitle < 0 || iTarget < 0) return emptyList()
+            fun str(i: Int) = if (i >= 0 && !c.isNull(i)) c.getString(i).orEmpty().trim() else ""
+            fun num(i: Int) = if (i >= 0 && !c.isNull(i)) try { c.getLong(i) } catch (_: Exception) { 0L } else 0L
+            val out = ArrayList<NixItem>()
+            var row = 0L
+            while (c.moveToNext() && out.size < MAX_PER_ROW) {
+                row++
+                val title = str(iTitle); val target = str(iTarget)
+                if (title.isEmpty() || target.isEmpty()) continue
+                out += NixItem(
+                    id = if (iId >= 0) num(iId) else row,
+                    kind = str(iKind).ifEmpty { defaultKind },
+                    title = title, subtitle = str(iSub), description = str(iDesc), next = str(iNext),
+                    image = safeImage(str(iImg)), backdrop = safeImage(str(iBack)),
+                    startMs = num(iStart), endMs = num(iEnd), positionMs = num(iPos), durationMs = num(iDur),
+                    target = target,
+                )
+            }
+            return out
+        }
+
+        /**
+         * Images acceptées : fichiers servis par NixTV (`content://tv.nextv.app.launcher/…`) ou
+         * adresses https sans identifiant (`user:mdp@` ou paramètres username/password refusés).
+         */
+        fun safeImage(s: String): String {
+            if (s.isEmpty()) return ""
+            if (s.startsWith("content://${NixTvContract.AUTHORITY}/")) return s
+            if (!s.startsWith("https://")) return ""
+            val u = try { Uri.parse(s) } catch (_: Exception) { return "" }
+            if (u.userInfo != null) return ""
+            val q = (u.encodedQuery ?: "").lowercase()
+            if (listOf("username=", "password=", "pass=", "token=").any { it in q }) return ""
+            return s
+        }
+    }
+}

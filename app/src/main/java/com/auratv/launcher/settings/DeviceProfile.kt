@@ -15,8 +15,8 @@ object DeviceProfile {
     data class Info(val lowRam: Boolean, val cores: Int, val maxMhz: Int, val totalMb: Long) {
         /** Slow or small: low-RAM mode, under 2 GB, or CPUs at 1.2 GHz or less. */
         val lowEnd get() = lowRam || totalMb in 1 until 2048 || maxMhz in 1..1200
-        val label get() = "${if (lowEnd) "Light" else "Standard"} · $cores cores" +
-            (if (maxMhz > 0) " at $maxMhz MHz" else "") + " · ${totalMb} MB" + (if (lowRam) " · low-RAM mode" else "")
+        val label get() = "${if (lowEnd) "Léger" else "Standard"} · $cores cœurs" +
+            (if (maxMhz > 0) " à $maxMhz MHz" else "") + " · ${totalMb} Mo" + (if (lowRam) " · mode mémoire réduite" else "")
     }
 
     fun detect(ctx: Context): Info {

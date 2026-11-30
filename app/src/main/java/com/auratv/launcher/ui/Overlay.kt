@@ -151,3 +151,49 @@ class ConfirmOverlay(
 
     override fun focusInitial() { rows.firstOrNull()?.requestFocus() }
 }
+
+/** Petite fenêtre de saisie (le clavier de la télé s'ouvre sur le champ). */
+class TextInputOverlay(
+    activity: MainActivity,
+    private val heading: String,
+    private val message: String,
+    private val initial: String,
+    private val onDone: (String) -> Unit,
+) : Overlay(activity) {
+
+    private val field = android.widget.EditText(ctx).apply {
+        setText(initial)
+        setSingleLine(true)
+        sizeDp(18f)
+        setTextColor(Style.theme.text)
+        setHintTextColor(Style.theme.textDim)
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+        background = Style.focusHighlight()
+        setPadding(14.dp, 10.dp, 14.dp, 10.dp)
+        setOnEditorActionListener { _, _, _ -> save(); true }
+    }
+
+    private fun save() { val v = field.text.toString(); close(); onDone(v) }
+
+    override val root: View = FrameLayout(ctx).apply {
+        setBackgroundColor(Style.withAlpha(Style.theme.shade, 150))
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Style.panelBackground()
+            setPadding(28.dp, 26.dp, 28.dp, 20.dp)
+            addView(overlayTitle(ctx, heading, 24f))
+            addView(TextView(ctx).apply {
+                text = message; sizeDp(15f); setTextColor(Style.theme.textDim)
+                setPadding(0, 8.dp, 0, 14.dp)
+            })
+            addView(field, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(MenuRow(ctx).apply {
+                title.text = "Enregistrer"
+                setOnClickListener { save() }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = 12.dp })
+        }
+        addView(card, FrameLayout.LayoutParams(460.dp, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+    }
+
+    override fun focusInitial() { field.requestFocus() }
+}

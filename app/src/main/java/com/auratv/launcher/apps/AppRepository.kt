@@ -224,7 +224,7 @@ class AppRepository(private val ctx: Context, private val prefs: Prefs) {
                 return true
             } catch (_: Exception) {}
         }
-        Toast.makeText(ctx, "Couldn't open ${entry.label}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, "Impossible d’ouvrir ${entry.label}", Toast.LENGTH_SHORT).show()
         refresh()
         return false
     }
@@ -241,7 +241,7 @@ class AppRepository(private val ctx: Context, private val prefs: Prefs) {
         ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (e: Exception) {
-        Toast.makeText(ctx, "Not available on this device", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, "Indisponible sur cet appareil", Toast.LENGTH_SHORT).show()
         false
     }
 

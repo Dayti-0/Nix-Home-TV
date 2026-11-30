@@ -18,6 +18,8 @@ class AuraApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // NixTV Home est entièrement en français : dates et jours aussi, quelle que soit la langue de la télé.
+        java.util.Locale.setDefault(java.util.Locale.FRANCE)
         Dp.init(this)
         prefs = Prefs(this)
         isRedirectProcess = currentProcessName().endsWith(":redirect")

@@ -65,7 +65,7 @@ class AllAppsOverlay(activity: MainActivity, private val pickFavorites: Boolean 
     }
 
     init {
-        title.text = if (pickFavorites) "Add to Favourites" else "All Apps"
+        title.text = if (pickFavorites) "Ajouter aux favoris" else "Toutes les applis"
         hint.text = hintText
         restyle()
         rebuild()
@@ -120,7 +120,7 @@ class AllAppsOverlay(activity: MainActivity, private val pickFavorites: Boolean 
         if (focusedKey != null) cells.firstOrNull { it.entry?.key == focusedKey }?.requestFocus()
     }
 
-    private val hintText get() = if (pickFavorites) "Select to pin or unpin · Back when done" else "Hold Select or press ≡ for options"
+    private val hintText get() = if (pickFavorites) "OK pour épingler ou retirer · Retour pour terminer" else "Maintenez OK ou appuyez sur ≡ pour les options"
 
     /** Names stay on one line with "…"; the header's right-hand slot shows a cut name in full. */
     private fun showFullName(c: TileCell) {

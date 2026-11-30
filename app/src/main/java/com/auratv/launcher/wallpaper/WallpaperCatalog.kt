@@ -19,21 +19,21 @@ class WallpaperCatalog(private val ctx: Context) {
     data class Item(val id: String, val name: String)
 
     val builtIns = listOf(
-        Item("asset:lake.jpg", "Mountain Lake"),
-        Item("asset:aurora.jpg", "Aurora"),
-        Item("asset:alpine.jpg", "Alpine Dawn"),
+        Item("asset:lake.jpg", "Lac de montagne"),
+        Item("asset:aurora.jpg", "Aurore"),
+        Item("asset:alpine.jpg", "Aube alpine"),
         Item("asset:dunes.jpg", "Dunes"),
-        Item("asset:ocean.jpg", "Ocean Hour"),
-        Item("asset:nebula.jpg", "Nebula"),
-        Item("asset:forest.jpg", "Mist Forest"),
-        Item("asset:silk.jpg", "Silk"),
+        Item("asset:ocean.jpg", "Heure bleue"),
+        Item("asset:nebula.jpg", "Nébuleuse"),
+        Item("asset:forest.jpg", "Forêt de brume"),
+        Item("asset:silk.jpg", "Soie"),
     )
 
     private val importDir = File(ctx.filesDir, "wallpapers").apply { mkdirs() }
 
     fun all(imported: List<String>): List<Item> =
         builtIns + imported.filter { File(it.removePrefix("file:")).exists() }
-            .mapIndexed { i, id -> Item(id, "Imported ${i + 1}") }
+            .mapIndexed { i, id -> Item(id, "Import ${i + 1}") }
 
     fun open(id: String): InputStream? = try {
         when {
@@ -107,7 +107,7 @@ class WallpaperCatalog(private val ctx: Context) {
     /** Images and videos the user put on the device (via Downloader, ADB, USB…). */
     fun scanMedia(video: Boolean): List<File> {
         val root = Environment.getExternalStorageDirectory()
-        val dirs = listOf("AuraTV", "Download", "Downloads", "Pictures", "Movies", "DCIM", "Wallpapers")
+        val dirs = listOf("AuraTV", "Download", "Downloads", "Pictures", "Movies", "DCIM", "Fonds d’écran")
             .map { File(root, it) }
         val ext = if (video) VIDEO_EXT else IMAGE_EXT
         val out = ArrayList<File>()

@@ -16,7 +16,7 @@ import com.auratv.launcher.util.sizeDp
 class FamilyPin(private val activity: MainActivity, private val family: FamilySettings) {
     private fun waitMessage(ms: Long): String {
         val seconds = (ms + 999) / 1000
-        return if (seconds < 60) "Too many tries. Wait $seconds s." else "Too many tries. Wait ${(seconds + 59) / 60} min."
+        return if (seconds < 60) "Trop d’essais. Patientez $seconds s." else "Trop d’essais. Patientez ${(seconds + 59) / 60} min."
     }
 
     private var dialog: Dialog? = null
@@ -35,7 +35,7 @@ class FamilyPin(private val activity: MainActivity, private val family: FamilySe
             setPadding(20.dp, 15.dp, 20.dp, 15.dp)
         }
         val title = TextView(activity).apply {
-            text = if (setting) "Choose a 4-digit PIN" else "Enter PIN"
+            text = if (setting) "Choisissez un code à 4 chiffres" else "Entrez le code"
             accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
             gravity = Gravity.CENTER
             sizeDp(24f)
@@ -65,37 +65,37 @@ class FamilyPin(private val activity: MainActivity, private val family: FamilySe
         var busy = false
         fun display() {
             mask.text = "●".repeat(digits.length) + "○".repeat(4 - digits.length)
-            mask.contentDescription = "${digits.length} of 4 digits entered"
+            mask.contentDescription = "${digits.length} chiffre(s) sur 4"
         }
         var retry = false
         fun showError(message: String) {
             retry = true
             mask.background = familySurface(Style.theme.placeholder, errorEdge, 10)
-            title.text = if (setting) "Choose a 4-digit PIN" else "Enter PIN"
+            title.text = if (setting) "Choisissez un code à 4 chiffres" else "Entrez le code"
             feedback.text = message
             display()
         }
         fun input(key: String) {
-            if (key == "Cancel") { prompt.dismiss(); return }
+            if (key == "Annuler") { prompt.dismiss(); return }
             if (busy) return
             if (retry) {
-                if (key == "Delete") return
+                if (key == "Effacer") return
                 retry = false
                 mask.background = normalField
                 feedback.text = ""
             }
-            digits = if (key == "Delete") digits.dropLast(1) else digits + key
+            digits = if (key == "Effacer") digits.dropLast(1) else digits + key
             display()
             if (digits.length != 4) return
             val entry = digits
             digits = ""
             when {
-                setting && first == null -> { first = entry; title.text = "Confirm PIN"; display() }
-                setting && first != entry -> { first = null; showError("PINs differ. Try again.") }
+                setting && first == null -> { first = entry; title.text = "Confirmez le code"; display() }
+                setting && first != entry -> { first = null; showError("Les codes diffèrent. Réessayez.") }
                 !setting && family.waitMs() > 0 -> showError(waitMessage(family.waitMs()))
                 else -> {
                     busy = true
-                    title.text = if (setting) "Saving PIN…" else "Checking PIN…"
+                    title.text = if (setting) "Enregistrement du code…" else "Vérification du code…"
                     Bg.apps.execute {
                         val checked = try {
                             val encoded = if (setting) family.encodePin(entry) else null
@@ -113,9 +113,9 @@ class FamilyPin(private val activity: MainActivity, private val family: FamilySe
                                 if (setting) first = null
                                 val wait = if (checked != null && !setting) family.recordFailure() else 0L
                                 showError(when {
-                                    checked == null -> "PIN unavailable. Try again."
+                                    checked == null -> "Code indisponible. Réessayez."
                                     wait > 0 -> waitMessage(wait)
-                                    else -> "Wrong PIN. Try again."
+                                    else -> "Code incorrect. Réessayez."
                                 })
                             }
                         }
@@ -123,7 +123,7 @@ class FamilyPin(private val activity: MainActivity, private val family: FamilySe
                 }
             }
         }
-        val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "Cancel", "0", "Delete")
+        val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "Annuler", "0", "Effacer")
         var initial: android.view.View? = null
         for (group in keys.chunked(3)) {
             val row = LinearLayout(activity)
@@ -143,7 +143,7 @@ class FamilyPin(private val activity: MainActivity, private val family: FamilySe
         prompt.setOnKeyListener { _, code, event ->
             val key = when (code) {
                 in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> (code - KeyEvent.KEYCODE_0).toString()
-                KeyEvent.KEYCODE_DEL -> "Delete"
+                KeyEvent.KEYCODE_DEL -> "Effacer"
                 else -> return@setOnKeyListener false
             }
             if (event.action == KeyEvent.ACTION_UP) input(key)

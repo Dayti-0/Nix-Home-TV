@@ -24,8 +24,8 @@ class AppOrderingTest {
     @Test fun tclInputTileUsesFriendlyNameOnUpgradeWithoutChangingItsLaunchTarget() {
         val source = app("com.tcl.sourcemananger", "com.tcl.sourcemanager.MainActivity", "SourceManager")
         val cached = AppEntry.parse(source.serialize())
-        assertEquals(source.copy(label = "TV Inputs"), cached)
-        assertEquals("TV Inputs", AppEntry.displayLabel(source.packageName, source.label))
+        assertEquals(source.copy(label = "Entrées TV"), cached)
+        assertEquals("Entrées TV", AppEntry.displayLabel(source.packageName, source.label))
         assertEquals("SourceManager", AppEntry.displayLabel("other.package", source.label))
     }
 

@@ -118,7 +118,7 @@ class TileCache(private val ctx: Context) {
             "com.tcl.sourcemananger" -> R.drawable.ic_tv_inputs
             "com.android.tv.settings", "com.tcl.settings", "com.android.settings",
             "com.amazon.tv.settings", "com.amazon.tv.settings.v2" -> R.drawable.ic_system
-            else -> if (e.system && e.label.equals("TV Settings", true)) R.drawable.ic_system else null
+            else -> if (e.system && e.label.equals("Réglages de la télé", true)) R.drawable.ic_system else null
         }
         if (systemIcon != null) {
             val inputs = systemIcon == R.drawable.ic_tv_inputs

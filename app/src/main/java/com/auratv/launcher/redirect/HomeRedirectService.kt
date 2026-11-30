@@ -204,22 +204,22 @@ class HomeRedirectService : Service() {
     }
 
     private fun notificationText(cfg: HomeRedirect.Config) = when {
-        cfg.enabled && cfg.mappings.isNotEmpty() -> "Home button and app redirects"
-        cfg.enabled -> "Home button opens GlowHome"
-        else -> "App redirects are on"
+        cfg.enabled && cfg.mappings.isNotEmpty() -> "Touche Accueil et redirections"
+        cfg.enabled -> "La touche Accueil ouvre NixTV Home"
+        else -> "Les redirections sont actives"
     }
 
     private fun buildNotification(text: String): Notification {
         val b = if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Home button", NotificationManager.IMPORTANCE_MIN))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Touche Accueil", NotificationManager.IMPORTANCE_MIN))
             Notification.Builder(this, CHANNEL)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this).setPriority(Notification.PRIORITY_MIN)
         }
         return b.setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle("GlowHome TV")
+            .setContentTitle("NixTV Home")
             .setContentText(text)
             .setOngoing(true)
             .setShowWhen(false)

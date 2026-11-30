@@ -13,7 +13,7 @@ import android.graphics.Shader
 import android.view.View
 
 /**
- * "Ambient glow" background: a dark field lit by one soft radial glow in the focused app's own
+ * "Lueur d’ambiance" background: a dark field lit by one soft radial glow in the focused app's own
  * colour (Netflix → red, Prime Video → blue). Two gradient fills; it redraws only while the colour
  * crossfades (a few hundred ms per focus change), never per frame otherwise.
  */

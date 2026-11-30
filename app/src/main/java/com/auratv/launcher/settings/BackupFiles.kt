@@ -38,7 +38,7 @@ internal object BackupFiles {
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break
-            require(bytes.size() + count <= 4 * 1024 * 1024) { "Backup exceeds 4 MB" }
+            require(bytes.size() + count <= 4 * 1024 * 1024) { "La sauvegarde dépasse 4 Mo" }
             bytes.write(buffer, 0, count)
         }
         return JSONObject(bytes.toString("UTF-8"))

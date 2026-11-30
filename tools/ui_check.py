@@ -22,7 +22,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
-PKG = "com.auratv.launcher"
+PKG = "tv.nixtv.launcher"
 FIX = "com.auratv.testfixture"
 ACT = PKG + "/.ui.MainActivity"
 SIDEBAR = ["Appearance", "Apps", "Layout", "System", "Kids Mode", "Remote Buttons", "About"]

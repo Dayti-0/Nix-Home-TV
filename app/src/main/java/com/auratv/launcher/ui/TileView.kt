@@ -34,6 +34,9 @@ class TileView(context: Context) : View(context) {
     var innerLabel = false
         set(v) { field = v; invalidate() }
     var focusRingColor: Int? = null
+    /** Cartes NixTV : dessin du contenu (logo, affiche, avancement) à la place de l'image d'appli. */
+    var painter: ((Canvas, Float, Float) -> Unit)? = null
+        set(v) { field = v; invalidate() }
     var ringVisible = false
         set(v) { if (field != v) { field = v; invalidate() } }
     var moving = false
@@ -73,14 +76,16 @@ class TileView(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         val b = bitmap
+        val custom = painter
         when {
+            custom != null -> custom(c, w, h)
             kind == KIND_APP && b != null -> c.drawBitmap(b, null, dst, bmpPaint)
             kind == KIND_APP -> {
                 fill.color = t.placeholder; c.drawRect(dst, fill)
                 if (!innerLabel) drawCentered(c, label, w, h, 0.15f)
             }
             else -> {
-                // Glass card for the "+ Add" and "All Apps" actions.
+                // Glass card for the "+ Add" and "Toutes les applis" actions.
                 fill.color = Style.withAlpha(t.text, 22); c.drawRect(dst, fill)
                 if (kind == KIND_ADD) drawPlus(c, w, h) else drawGrid(c, w, h)
             }

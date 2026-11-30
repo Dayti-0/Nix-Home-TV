@@ -60,6 +60,9 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
         </intent>
+        <!-- NixTV (appli IPTV) : lire ses rangées (fournisseur en lecture seule) et l'ouvrir sur une chaîne. -->
+        <package android:name="tv.nextv.app" />
+        <provider android:authorities="tv.nextv.app.launcher" />
     </queries>
 
     <application
@@ -113,7 +116,7 @@
         <service
             android:name=".screensaver.AuraDreamService"
             android:exported="true"
-            android:label="GlowHome"
+            android:label="NixTV Home"
             android:permission="android.permission.BIND_DREAM_SERVICE">
             <intent-filter>
                 <action android:name="android.service.dreams.DreamService" />
@@ -150,7 +153,7 @@
             android:name=".redirect.AuraAccessibilityService"
             android:process=":redirect"
             android:exported="true"
-            android:label="GlowHome TV instant Home (experimental)"
+            android:label="NixTV Home : Accueil instantané (expérimental)"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

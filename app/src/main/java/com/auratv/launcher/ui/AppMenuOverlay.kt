@@ -50,16 +50,16 @@ class AppMenuOverlay(
         card.addView(header)
 
         val isFav = activity.isFavorite(entry)
-        add(card, "Open") { activity.launch(entry, null) }
+        add(card, "Ouvrir") { activity.launch(entry, null) }
         if (isFav) {
-            if (inFavoritesRow) add(card, "Move", "Use ◀ ▶ to reposition, Select to finish") { activity.startMove(entry) }
-            add(card, "Remove from Favourites") { activity.setFavorite(entry, false) }
+            if (inFavoritesRow) add(card, "Déplacer", "◀ ▶ pour déplacer, OK pour terminer") { activity.startMove(entry) }
+            add(card, "Retirer des favoris") { activity.setFavorite(entry, false) }
         } else {
-            add(card, "Add to Favourites") { activity.setFavorite(entry, true) }
+            add(card, "Ajouter aux favoris") { activity.setFavorite(entry, true) }
         }
-        add(card, "Hide from Home", "Restore it any time in Settings → Apps") { activity.setHidden(entry, true) }
-        add(card, "App info") { activity.repo.openAppInfo(entry) }
-        if (activity.repo.canUninstall(entry)) add(card, "Uninstall") { activity.repo.uninstall(entry) }
+        add(card, "Masquer de l’accueil", "À réafficher quand vous voulez dans Paramètres → Applis") { activity.setHidden(entry, true) }
+        add(card, "Infos sur l’appli") { activity.repo.openAppInfo(entry) }
+        if (activity.repo.canUninstall(entry)) add(card, "Désinstaller") { activity.repo.uninstall(entry) }
 
         addView(card, FrameLayout.LayoutParams(440.dp, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
     }

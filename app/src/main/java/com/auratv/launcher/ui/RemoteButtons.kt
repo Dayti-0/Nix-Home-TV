@@ -33,8 +33,8 @@ internal object RemoteKeys {
     }
 
     fun label(id: String): String {
-        if (id == APPS) return "All Apps"
-        val code = id.toIntOrNull() ?: return "Remote button"
+        if (id == APPS) return "Toutes les applis"
+        val code = id.toIntOrNull() ?: return "Bouton de télécommande"
         return KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").replace('_', ' ')
     }
 }
@@ -70,22 +70,22 @@ internal class RemoteButtons(
         }
     }
 
-    fun page() = Page("Remote Buttons") {
+    fun page() = Page("Boutons de la télécommande") {
         buildList {
             val trial = prefs.triedButton
-            if (trial.size >= 2) add(Action("Finish tested shortcut", "${RemoteKeys.label(trial[0])} → ${name(trial[1])}") {
+            if (trial.size >= 2) add(Action("Terminer le raccourci testé", "${RemoteKeys.label(trial[0])} → ${name(trial[1])}") {
                 resumeTrial(trial)
             })
             add(RemoteChoices({ beginCapture() }, ::chooseOriginalApp))
             for (home in listOf(true, false)) {
                 val saved = mappings(home)
-                if (saved.isNotEmpty()) add(Section(if (home) "Buttons on GlowHome" else "App redirects"))
+                if (saved.isNotEmpty()) add(Section(if (home) "Boutons sur NixTV Home" else "Redirections d’applis"))
                 for ((source, target) in saved) {
                     val label = if (home) RemoteKeys.label(source) else name(source)
-                    add(Nav("$label → ${name(target)}", { if (home) "From GlowHome" else "Whenever $label opens" }) {
+                    add(Nav("$label → ${name(target)}", { if (home) "Depuis NixTV Home" else "Chaque fois que $label s’ouvre" }) {
                         push(Page(label) { listOf(
-                            Action("Change app") { pickTarget(home, source) },
-                            Action("Restore original action") { update(home, source, null); finish() },
+                            Action("Changer d’appli") { pickTarget(home, source) },
+                            Action("Rétablir l’action d’origine") { update(home, source, null); finish() },
                         ) })
                     })
                 }
@@ -94,7 +94,7 @@ internal class RemoteButtons(
     }
 
     private fun chooseOriginalApp() {
-        push(Page("Choose the original app") {
+        push(Page("Choisir l’appli d’origine") {
             apps.map { app -> appRow(app) { pickTarget(false, app.packageName) } }
         })
     }
@@ -104,14 +104,14 @@ internal class RemoteButtons(
         detectedPackage = null
         prefs.buttonCaptureSince = 0L
         observedFrom = since
-        val page = Page("Identify button") {
+        val page = Page("Identifier le bouton") {
             buildList {
-                add(Guide("Press the button you want to change", "If it opens an app, come back to GlowHome and select that app below."))
-                detectedPackage?.let { pkg -> add(Action("Use ${name(pkg)}", "This app opened while GlowHome was away.") { pickTarget(false, pkg) }) }
-                add(Nav("Choose the original app", { "For a branded button such as Netflix or Prime Video." }) {
+                add(Guide("Appuyez sur le bouton à modifier", "S’il ouvre une appli, revenez dans NixTV Home et choisissez cette appli ci-dessous."))
+                detectedPackage?.let { pkg -> add(Action("Utiliser ${name(pkg)}", "Cette appli s’est ouverte pendant l’absence de NixTV Home.") { pickTarget(false, pkg) }) }
+                add(Nav("Choisir l’appli d’origine", { "Pour un bouton de marque comme Netflix ou Prime Video." }) {
                     chooseOriginalApp()
                 })
-                add(Info("If the TV handles the button itself and no app opens, try a different button.", ""))
+                add(Info("Si la télé gère le bouton elle-même et qu’aucune appli ne s’ouvre, essayez un autre bouton.", ""))
             }
         }
         capture = page
@@ -188,9 +188,9 @@ internal class RemoteButtons(
     private fun pickTarget(home: Boolean, source: String) {
         prefs.buttonCaptureSince = 0L
         val label = if (home) RemoteKeys.label(source) else name(source)
-        push(Page("Choose an app") {
+        push(Page("Choisir une appli") {
             val selected = mappings(home)[source]
-            listOf(Section("What should $label open?")) + apps.filter { home || it.packageName != source }.map { app ->
+            listOf(Section("Que doit ouvrir $label ?")) + apps.filter { home || it.packageName != source }.map { app ->
                 appRow(app, selected == app.packageName) {
                     if (home) tryButton(source, app.packageName) else confirmApp(source, app.packageName)
                 }
@@ -202,34 +202,34 @@ internal class RemoteButtons(
         tested = alreadyTried
         testKey = key
         testTarget = target
-        val page = Page("Try ${RemoteKeys.label(key)}") {
+        val page = Page("Essayer ${RemoteKeys.label(key)}") {
             if (tested) listOf(
-                Action("Save shortcut", "${RemoteKeys.label(key)} → ${name(target)} from GlowHome") {
+                Action("Enregistrer le raccourci", "${RemoteKeys.label(key)} → ${name(target)} depuis NixTV Home") {
                     update(true, key, target); prefs.triedButton = emptyList(); finish()
                 },
-                Action("Cancel") { prefs.triedButton = emptyList(); finish() },
-            ) else listOf(Guide("${RemoteKeys.label(key)} → ${name(target)}", "Press ${RemoteKeys.label(key)} to try it. Return to GlowHome to save."),
-                Action("Cancel") { finish() })
+                Action("Annuler") { prefs.triedButton = emptyList(); finish() },
+            ) else listOf(Guide("${RemoteKeys.label(key)} → ${name(target)}", "Appuyez sur ${RemoteKeys.label(key)} pour essayer. Revenez dans NixTV Home pour enregistrer."),
+                Action("Annuler") { finish() })
         }
         test = page
         push(page)
     }
 
     private fun confirmApp(source: String, target: String) {
-        val page = Page("Review app redirect") {
+        val page = Page("Vérifier la redirection") {
             buildList {
-                add(Guide("${name(source)} → ${name(target)}", "This redirects every launch of ${name(source)}, including launches from its tile."))
+                add(Guide("${name(source)} → ${name(target)}", "Chaque ouverture de ${name(source)} est redirigée, y compris depuis sa vignette."))
                 if (HomeRedirect.hasUsageAccess(activity)) {
-                    add(Action("Save shortcut", "Then press the branded button to try it.") {
+                    add(Action("Enregistrer le raccourci", "Puis appuyez sur le bouton de marque pour essayer.") {
                         update(false, source, target); finish()
                     })
                 } else {
-                    add(Action("Allow usage access", "Allow GlowHome, then return here.") {
+                    add(Action("Autoriser l’accès aux données d’utilisation", "Autorisez NixTV Home, puis revenez ici.") {
                         activity.openSystemSettings(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
                     })
-                    add(Info(HomeRedirect.usageAccessCommand(activity), "ADB alternative"))
+                    add(Info(HomeRedirect.usageAccessCommand(activity), "Autre méthode (ADB)"))
                 }
-                add(Action("Cancel") { finish() })
+                add(Action("Annuler") { finish() })
             }
         }
         consent = page

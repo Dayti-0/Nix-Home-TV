@@ -35,23 +35,37 @@ class Prefs(context: Context) {
     var uiAnimSpeed by int("ui_anim", 1)
 
     // Appearance
-    var themeId by str("theme", "midnight")
+    var themeId by str("theme", "nixtv")
     var accentColor by int("accent", 0)
     var showGreeting by bool("greeting", true)
-    var showKidsChip by bool("kids_chip", true)
+    var showKidsChip by bool("kids_chip", false)
     var showTagline by bool("tagline", true)
     var iconSize by int("icon_size", 1)
     var showLabels by bool("labels", false)
     var kidsScenery by int("kids_scenery", 0) // automatic, day, night
     var showClock by bool("clock", true)
-    var clockFormat by int("clock_format", 0) // 0 system, 1 = 12h, 2 = 24h
+    var clockFormat by int("clock_format", 2) // 0 system, 1 = 12h, 2 = 24h (NixTV Home : 24 h)
     var showDate by bool("date", true)
     var showBrand by bool("brand", true)
+
+    // NixTV
+    /** Rangées NixTV (chaînes favorites, Reprendre, matchs) en haut de l'accueil. */
+    var nixRows by bool("nix_rows", true)
+    /** Grand fond flouté tiré de l'élément sélectionné. */
+    var heroBackdrop by bool("hero_backdrop", true)
+    /** Météo : ville choisie (vide = pas de météo) et dernière valeur reçue. */
+    var weatherCity by str("weather_city", "")
+    var weatherResolvedCity by str("weather_resolved", "")
+    var weatherLat by float("weather_lat", 0f)
+    var weatherLon by float("weather_lon", 0f)
+    var weatherTemp by int("weather_temp", 0)
+    var weatherCode by int("weather_code", -1)
+    var weatherFetchedAt by long("weather_at", 0L)
 
     // Home & apps
     var rowPosition by int("row_pos", 1) // 0 centred, 1 lower third
     /** Home shows every app in a 4-column grid (true) or one favourites row plus Recently Used (false). */
-    var homeGrid by bool("home_grid", true)
+    var homeGrid by bool("home_grid", false)
     /** Release launcher artwork caches after leaving Home. */
     var keepTvLight by bool("keep_light", context.resources.getBoolean(com.auratv.launcher.R.bool.def_keep_tv_light))
 
@@ -87,7 +101,7 @@ class Prefs(context: Context) {
     var knownApps by list("known_apps")
 
     var videoWarningShown by bool("video_warning_shown", false)
-    /** The first-start "Make GlowHome your home screen" prompt was answered (or dismissed) once. */
+    /** The first-start "Faire de NixTV Home l’écran d’accueil" prompt was answered (or dismissed) once. */
     var homePromptAnswered by bool("home_prompt_answered", false)
 
     fun hiddenSet(): Set<String> = hidden.toHashSet()
@@ -118,8 +132,8 @@ class Prefs(context: Context) {
 
     /** Returns the number of values restored. Throws on a file that is not an Aura backup. */
     fun restoreJson(root: JSONObject): Int {
-        require(root.optString("format") == "aura-tv-backup") { "Not a GlowHome TV backup file" }
-        require(root.optInt("version", 1) == 1) { "Unsupported backup version" }
+        require(root.optString("format") == "aura-tv-backup") { "Ce n’est pas une sauvegarde NixTV Home" }
+        require(root.optInt("version", 1) == 1) { "Version de sauvegarde non prise en charge" }
         val values = root.getJSONObject("values")
         val e = sp.edit()
         e.clear()
@@ -128,7 +142,7 @@ class Prefs(context: Context) {
             if (k in TRANSIENT_KEYS) continue
             val type = backupTypes[k] ?: continue
             val o = values.getJSONObject(k)
-            require(o.getString("t") == type) { "Invalid value for $k" }
+            require(o.getString("t") == type) { "Valeur invalide pour $k" }
             when (o.getString("t")) {
                 "s" -> e.putString(k, o.getString("v"))
                 "i" -> e.putInt(k, o.getInt("v"))
@@ -172,6 +186,12 @@ class Prefs(context: Context) {
         override fun setValue(thisRef: Any, property: KProperty<*>, value: Boolean) =
             sp.edit().putBoolean(key, value).apply()
     }.also { backupTypes[key] = "b" }
+
+    private fun float(key: String, def: Float) = object : ReadWriteProperty<Any, Float> {
+        override fun getValue(thisRef: Any, property: KProperty<*>) = sp.getFloat(key, def)
+        override fun setValue(thisRef: Any, property: KProperty<*>, value: Float) =
+            sp.edit().putFloat(key, value).apply()
+    }.also { backupTypes[key] = "f" }
 
     /** Ordered string list stored newline-separated (keys never contain newlines). */
     private fun list(key: String) = object : ReadWriteProperty<Any, List<String>> {

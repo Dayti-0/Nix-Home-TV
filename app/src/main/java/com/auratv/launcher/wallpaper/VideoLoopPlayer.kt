@@ -62,7 +62,7 @@ class VideoLoopPlayer(
                 }
             }
             if (track < 0 || format == null) {
-                post { listener.onError("No video track found") }
+                post { listener.onError("Aucune piste vidéo trouvée") }
                 return
             }
             extractor.selectTrack(track) // only video: the audio track is never read or decoded

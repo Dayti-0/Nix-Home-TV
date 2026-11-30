@@ -8,7 +8,7 @@ import android.os.Build
 import android.provider.Settings
 
 /**
- * "Make GlowHome your home screen". Android never lets an app make itself the default Home app, so Aura
+ * "Faire de NixTV Home l’écran d’accueil". Android never lets an app make itself the default Home app, so Aura
  * asks the viewer, using the most each TV allows. [DefaultHomePolicy] picks the way; this object
  * reads the device and starts it.
  */
@@ -76,7 +76,7 @@ object DefaultHomePolicy {
         ALREADY_HOME,
         /** Android 10+: one system yes/no dialog (RoleManager ROLE_HOME). */
         ROLE,
-        /** The system's "Home app" settings page, where Aura can be picked. */
+        /** The system's "Appli d’accueil" settings page, where Aura can be picked. */
         HOME_SETTINGS,
         /** No default yet: pressing Home shows Android's "which app?" chooser. */
         CHOOSER,
@@ -105,7 +105,7 @@ object DefaultHomePolicy {
     /** The first-start prompt shows until answered once, and never when Aura is already Home. */
     fun shouldPromptOnStart(answered: Boolean, route: Route) = !answered && route != Route.ALREADY_HOME
 
-    const val COMPUTER_STEPS = "From a computer on the same Wi-Fi, run:\n" +
+    const val COMPUTER_STEPS = "Depuis un ordinateur sur le même Wi-Fi, lancez :\n" +
         "tools/aura-setup <tv-ip>:5555 --set-home\n" +
         "or: tools/tv-cleanup <tv-ip>:5555 --apply --replace-home\n" +
         "(github.com/sahil4512/glowhome-tv-launcher)"
@@ -113,22 +113,22 @@ object DefaultHomePolicy {
     class Prompt(val heading: String, val message: String, val goLabel: String?)
 
     fun prompt(route: Route): Prompt = when (route) {
-        Route.ROLE -> Prompt("Make GlowHome your home screen",
-            "GlowHome will open whenever you press Home on the remote. On the next screen, select GlowHome TV, " +
-                "then Set as default. You can switch back at any time in the TV's settings.", "Make GlowHome my home screen")
-        Route.HOME_SETTINGS -> Prompt("Make GlowHome your home screen",
-            "GlowHome will open whenever you press Home on the remote. On the next screen, choose GlowHome TV. " +
-                "You can switch back there at any time.", "Choose GlowHome TV")
-        Route.CHOOSER -> Prompt("Make GlowHome your home screen",
-            "GlowHome will open whenever you press Home on the remote. On the next screen, choose GlowHome TV, then Always.",
-            "Choose GlowHome TV")
-        Route.FIRE_TV -> Prompt("Open GlowHome with the Home button",
-            "Fire TV always keeps Amazon's home screen and doesn't let apps replace it. GlowHome can still come up " +
-                "when you press Home: turn on Settings → System → Home Button in GlowHome. It needs one step from a computer:\n" +
-                "tools/aura-setup <tv-ip>:5555 --grant-usage", "Open Home Button settings")
-        Route.COMPUTER -> Prompt("Make GlowHome your home screen",
-            "This TV keeps its own home screen and doesn't let apps change that from the TV itself.\n$COMPUTER_STEPS",
+        Route.ROLE -> Prompt("Faire de NixTV Home l’écran d’accueil",
+            "NixTV Home s’ouvrira à chaque appui sur la touche Accueil. À l’écran suivant, choisissez NixTV Home, " +
+                "puis Définir par défaut. Vous pourrez revenir en arrière dans les réglages de la télé.", "Faire de NixTV Home mon écran d’accueil")
+        Route.HOME_SETTINGS -> Prompt("Faire de NixTV Home l’écran d’accueil",
+            "NixTV Home s’ouvrira à chaque appui sur la touche Accueil. À l’écran suivant, choisissez NixTV Home. " +
+                "Vous pourrez revenir en arrière au même endroit.", "Choisir NixTV Home")
+        Route.CHOOSER -> Prompt("Faire de NixTV Home l’écran d’accueil",
+            "NixTV Home s’ouvrira à chaque appui sur la touche Accueil. À l’écran suivant, choisissez NixTV Home, puis Toujours.",
+            "Choisir NixTV Home")
+        Route.FIRE_TV -> Prompt("Ouvrir NixTV Home avec la touche Accueil",
+            "La Fire TV garde toujours l’accueil Amazon et ne laisse aucune appli le remplacer. NixTV Home peut quand même s’afficher " +
+                "quand vous appuyez sur Accueil : activez Paramètres → Système → Touche Accueil dans NixTV Home. Il faut une étape depuis un ordinateur :\n" +
+                "tools/aura-setup <tv-ip>:5555 --grant-usage", "Ouvrir les réglages de la touche Accueil")
+        Route.COMPUTER -> Prompt("Faire de NixTV Home l’écran d’accueil",
+            "Cette télé garde son propre écran d’accueil et ne laisse pas les applis le changer depuis la télé.\n$COMPUTER_STEPS",
             null)
-        Route.ALREADY_HOME -> Prompt("GlowHome is your home screen", "GlowHome already opens when you press Home.", null)
+        Route.ALREADY_HOME -> Prompt("NixTV Home est votre écran d’accueil", "NixTV Home s’ouvre déjà quand vous appuyez sur Accueil.", null)
     }
 }

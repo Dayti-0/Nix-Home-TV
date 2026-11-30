@@ -17,7 +17,7 @@ object Style {
         setStroke(1.dp, android.graphics.Color.argb(if (backdrop) 40 else 56, 255, 255, 255))
     }
 
-    var theme: AuraTheme = AuraTheme.MIDNIGHT
+    var theme: AuraTheme = AuraTheme.NIXTV
     var animFactor = 1f
     /** Accent: the theme's own, or the user's pick from the Appearance swatches. */
     var accent = theme.accent
@@ -37,7 +37,7 @@ object Style {
 
     /** Favourite card widths in dp for Small / Medium / Large / Extra large. Cards are 4:3. */
     val TILE_WIDTHS = intArrayOf(92, 104, 116, 132)
-    val SIZE_NAMES = listOf("Small", "Medium", "Large", "Extra large")
+    val SIZE_NAMES = listOf("Petite", "Moyenne", "Grande", "Très grande")
 
     /** Swatches offered in Appearance (0 = theme default). */
     val ACCENTS = intArrayOf(0, 0xFF4A90FF.toInt(), 0xFF34C38F.toInt(), 0xFF6F8FC7.toInt(), 0xFFE84FA8.toInt(),

@@ -22,7 +22,7 @@ internal object DevicePin {
     private fun key(create: Boolean): SecretKey {
         val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
         (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        check(create) { "PIN key unavailable" }
+        check(create) { "Clé du code indisponible" }
         val generator = KeyGenerator.getInstance(ALGORITHM, PROVIDER)
         generator.init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
             .setKeySize(256).setDigests(KeyProperties.DIGEST_SHA256).build())

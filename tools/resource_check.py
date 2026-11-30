@@ -20,7 +20,7 @@ import subprocess
 import sys
 import time
 
-PKG = "com.auratv.launcher"
+PKG = "tv.nixtv.launcher"
 FIX = "com.auratv.testfixture"
 TILES = f"/data/data/{PKG}/cache/tiles"
 PREFS = f"/data/data/{PKG}/shared_prefs/aura_prefs.xml"

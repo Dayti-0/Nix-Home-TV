@@ -22,7 +22,7 @@ data class AppEntry(
     companion object {
         // This TCL firmware spells the package name "sourcemananger".
         fun displayLabel(pkg: String, label: String): String =
-            if (pkg == "com.tcl.sourcemananger") "TV Inputs" else label
+            if (pkg == "com.tcl.sourcemananger") "Entrées TV" else label
 
         fun parse(line: String): AppEntry? {
             val p = line.split('\t')

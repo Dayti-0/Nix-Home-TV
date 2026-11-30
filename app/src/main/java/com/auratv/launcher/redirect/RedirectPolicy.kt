@@ -82,7 +82,7 @@ class RedirectPolicy(
     }
 
     /**
-     * Explicit request (Aura's "Open Amazon Home" / "Fire TV Settings", or holding Home) to show
+     * Explicit request (Aura's "Ouvrir l’accueil Amazon" / "Réglages Fire TV", or holding Home) to show
      * Amazon Home without being redirected. A short window rather than a flag, because Fire OS often
      * passes through trampoline screens (e.g. a settings stub) before Amazon Home appears.
      */

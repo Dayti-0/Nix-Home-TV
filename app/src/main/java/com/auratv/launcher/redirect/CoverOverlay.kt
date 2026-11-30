@@ -103,7 +103,7 @@ object CoverOverlay {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             windowAnimations = 0
-            title = "GlowHome cover"
+            title = "Cache NixTV Home"
         }
         val v = object : FrameLayout(ctx) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -116,7 +116,7 @@ object CoverOverlay {
             isFocusable = true
             isFocusableInTouchMode = true
             addView(TextView(ctx).apply {
-                text = "Opening GlowHome…"
+                text = "Ouverture de NixTV Home…"
                 setTextColor(0x99FFFFFF.toInt())
                 textSize = 18f
             }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))

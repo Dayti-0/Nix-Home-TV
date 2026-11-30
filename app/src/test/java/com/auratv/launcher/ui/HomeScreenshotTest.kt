@@ -1,0 +1,151 @@
+package com.auratv.launcher.ui
+
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.graphics.Bitmap
+import android.os.Looper
+import android.view.KeyEvent
+import android.view.View
+import com.auratv.launcher.nixtv.FakeNixProvider
+import com.auratv.launcher.nixtv.NixTvContract
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.Duration
+
+/**
+ * Captures de l'accueil (télé 1920×1080) avec un faux NixTV, enregistrées dans docs/ecrans.
+ * Vérifie aussi que les rangées apparaissent avec NixTV et disparaissent sans lui.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w960dp-h540dp-land-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class HomeScreenshotTest {
+
+    private val ctx get() = RuntimeEnvironment.getApplication()
+
+    private fun installApp(pkg: String, label: String) {
+        val pm = shadowOf(ctx.packageManager)
+        val app = ApplicationInfo().apply { packageName = pkg; nonLocalizedLabel = label; enabled = true }
+        val act = ActivityInfo().apply {
+            packageName = pkg; name = "$pkg.Main"; applicationInfo = app; nonLocalizedLabel = label; enabled = true; exported = true
+        }
+        pm.installPackage(PackageInfo().apply { packageName = pkg; applicationInfo = app })
+        val comp = ComponentName(pkg, act.name)
+        pm.addOrUpdateActivity(act)
+        pm.addIntentFilterForActivity(comp, IntentFilter(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER); addCategory(Intent.CATEGORY_DEFAULT)
+        })
+    }
+
+    private fun settle(ms: Long = 1500) {
+        val looper = shadowOf(Looper.getMainLooper())
+        repeat((ms / 50).toInt()) { Thread.sleep(25); looper.idleFor(Duration.ofMillis(50)) }
+    }
+
+    private fun capture(activity: MainActivity, name: String) {
+        val root = activity.window.decorView
+        val b = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(android.graphics.Canvas(b))
+        val dir = File(System.getProperty("nixtv.screenshots") ?: "build/ecrans").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun focused(a: MainActivity): View? = a.window.decorView.findFocus()
+
+    /** Flèche de la télécommande : même recherche de focus que ViewRootImpl (rangées incluses). */
+    private fun key(a: MainActivity, code: Int) {
+        val dir = when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT; KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
+            KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP; else -> View.FOCUS_DOWN
+        }
+        val f = focused(a) ?: return
+        if (!a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))) f.focusSearch(dir)?.requestFocus(dir)
+        a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        settle(900)
+    }
+
+    /** Télécommande : pas de mode tactile ; heure fixe (lundi 30 novembre 2026, 20 h 41). */
+    private fun tvMode() {
+        org.robolectric.shadows.ShadowLog.stream = System.out
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Paris"))
+        android.os.SystemClock.setCurrentTimeMillis(FakeNixProvider.NOW)
+        com.auratv.launcher.nixtv.NixClock.now = { FakeNixProvider.NOW }
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+    }
+
+    @Test fun homeWithNixTv() {
+        tvMode()
+        Robolectric.setupContentProvider(FakeNixProvider::class.java, NixTvContract.AUTHORITY)
+        installApp(NixTvContract.PACKAGE, "NixTV")
+        listOf("org.exemple.films" to "Films Plus", "org.exemple.musique" to "Musique", "org.exemple.videos" to "Vidéothèque",
+            "org.exemple.web" to "Navigateur", "org.exemple.photos" to "Photos").forEach { (p, l) -> installApp(p, l) }
+
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(3000)
+
+        val focused = focused(a) as? TileCell
+        assertNotNull("une carte doit avoir le focus", focused)
+        assertEquals("la première chaîne a le focus", "Horizon", focused!!.media?.title)
+        capture(a, "accueil-chaines")
+
+        key(a, KeyEvent.KEYCODE_DPAD_RIGHT); key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
+        capture(a, "accueil-chaine-sport")
+
+        key(a, KeyEvent.KEYCODE_DPAD_DOWN)
+        assertTrue("rangée des matchs", (focused(a) as TileCell).media?.isMatch == true)
+        capture(a, "accueil-direct")
+
+        key(a, KeyEvent.KEYCODE_DPAD_DOWN)
+        assertEquals("film", (focused(a) as TileCell).media?.kind)
+        capture(a, "accueil-reprendre")
+
+        key(a, KeyEvent.KEYCODE_DPAD_DOWN)
+        assertTrue("rangée des applis", (focused(a) as TileCell).media == null)
+        capture(a, "accueil-applis")
+
+        // Paramètres : la page NixTV est la première.
+        a.openSettings(); settle(900)
+        capture(a, "parametres-nixtv")
+        @Suppress("DEPRECATION") a.onBackPressed(); settle(600)
+
+        // Un clic sur une chaîne ouvre NixTV sur cette chaîne.
+        key(a, KeyEvent.KEYCODE_DPAD_UP); key(a, KeyEvent.KEYCODE_DPAD_UP); key(a, KeyEvent.KEYCODE_DPAD_UP)
+        (focused(a) as TileCell).performClick()
+        val started = shadowOf(a).nextStartedActivity
+        assertEquals(NixTvContract.PACKAGE, started.component?.packageName ?: started.`package`)
+        assertTrue(started.getStringExtra(NixTvContract.EXTRA_OPEN_TARGET)!!.startsWith("chaine:"))
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun homeWithoutNixTvHasNoNixRows() {
+        tvMode()
+        listOf("org.exemple.films" to "Films Plus", "org.exemple.musique" to "Musique").forEach { (p, l) -> installApp(p, l) }
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(2000)
+        val focused = focused(a) as? TileCell
+        assertNotNull(focused)
+        assertTrue("pas de carte NixTV", focused!!.media == null)
+        val root = a.window.decorView
+        fun texts(v: View): List<String> = if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+            else listOfNotNull((v as? android.widget.TextView)?.takeIf { it.visibility == View.VISIBLE && it.isShown }?.text?.toString())
+        assertTrue(texts(root).none { it.equals("Chaînes favorites", true) })
+        capture(a, "accueil-sans-nixtv")
+        controller.pause().stop().destroy()
+    }
+}

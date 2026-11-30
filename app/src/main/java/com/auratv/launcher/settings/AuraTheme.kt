@@ -26,8 +26,17 @@ class AuraTheme(
     val placeholder: Int,
 ) {
     companion object {
+        /** Thème par défaut de NixTV Home : nuit bleutée, accent bleu vif, coins doux. */
+        val NIXTV = AuraTheme(
+            "nixtv", "NixTV",
+            accent = Color.rgb(77, 163, 255), text = Color.rgb(244, 246, 252), textDim = Color.argb(165, 214, 222, 240),
+            panel = Color.argb(238, 10, 13, 24), panelStroke = Color.argb(44, 120, 170, 255),
+            shade = Color.rgb(5, 7, 14), topShade = 0.55f, bottomShade = 0.9f,
+            ring = Color.WHITE, ringWidthDp = 2.5f, cornerDp = 14f, focusScale = 1.08f,
+            placeholder = Color.rgb(24, 30, 48),
+        )
         val MIDNIGHT = AuraTheme(
-            "midnight", "Midnight",
+            "midnight", "Minuit",
             accent = Color.rgb(143, 184, 255), text = Color.rgb(242, 245, 250), textDim = Color.argb(160, 220, 228, 245),
             panel = Color.argb(236, 12, 17, 30), panelStroke = Color.argb(40, 160, 190, 255),
             shade = Color.rgb(4, 8, 20), topShade = 0.55f, bottomShade = 0.85f,
@@ -35,7 +44,7 @@ class AuraTheme(
             placeholder = Color.rgb(26, 34, 56),
         )
         val MINIMAL = AuraTheme(
-            "minimal", "Minimal Dark",
+            "minimal", "Sombre minimal",
             accent = Color.WHITE, text = Color.WHITE, textDim = Color.argb(150, 255, 255, 255),
             panel = Color.argb(242, 12, 12, 12), panelStroke = Color.argb(30, 255, 255, 255),
             shade = Color.BLACK, topShade = 0.5f, bottomShade = 0.8f,
@@ -43,7 +52,7 @@ class AuraTheme(
             placeholder = Color.rgb(34, 34, 34),
         )
         val GLASS = AuraTheme(
-            "glass", "Soft Glass",
+            "glass", "Verre dépoli",
             accent = Color.rgb(232, 240, 255), text = Color.WHITE, textDim = Color.argb(175, 240, 244, 255),
             panel = Color.argb(200, 38, 44, 58), panelStroke = Color.argb(70, 255, 255, 255),
             shade = Color.rgb(16, 20, 30), topShade = 0.35f, bottomShade = 0.6f,
@@ -51,7 +60,7 @@ class AuraTheme(
             placeholder = Color.argb(150, 70, 80, 100),
         )
         val CINEMATIC = AuraTheme(
-            "cinematic", "Cinematic",
+            "cinematic", "Cinéma",
             accent = Color.rgb(245, 196, 107), text = Color.rgb(250, 247, 240), textDim = Color.argb(160, 240, 232, 215),
             panel = Color.argb(240, 10, 9, 8), panelStroke = Color.argb(50, 245, 196, 107),
             shade = Color.BLACK, topShade = 0.7f, bottomShade = 0.95f,
@@ -59,7 +68,7 @@ class AuraTheme(
             placeholder = Color.rgb(30, 26, 20),
         )
         val WARM = AuraTheme(
-            "warm", "Warm Ambient",
+            "warm", "Ambiance chaude",
             accent = Color.rgb(255, 179, 138), text = Color.rgb(255, 246, 238), textDim = Color.argb(165, 255, 228, 210),
             panel = Color.argb(236, 30, 18, 12), panelStroke = Color.argb(50, 255, 179, 138),
             shade = Color.rgb(26, 12, 6), topShade = 0.5f, bottomShade = 0.82f,
@@ -67,8 +76,8 @@ class AuraTheme(
             placeholder = Color.rgb(60, 36, 26),
         )
 
-        val ALL = listOf(MIDNIGHT, MINIMAL, GLASS, CINEMATIC, WARM)
+        val ALL = listOf(NIXTV, MIDNIGHT, MINIMAL, GLASS, CINEMATIC, WARM)
 
-        fun byId(id: String) = ALL.firstOrNull { it.id == id } ?: MIDNIGHT
+        fun byId(id: String) = ALL.firstOrNull { it.id == id } ?: NIXTV
     }
 }

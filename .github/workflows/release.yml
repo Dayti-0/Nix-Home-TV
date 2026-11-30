@@ -1,0 +1,109 @@
+name: Publication (release/vX.Y.Z)
+
+# Pousser une branche release/v1.2.3 construit NixTV Home et crée la version GitHub v1.2.3
+# avec NixTVHome-1.2.3.apk et son .sha256.
+#
+# APK signé (mises à jour sans désinstaller) : ajouter dans Settings › Secrets and variables ›
+# Actions les secrets NIXTV_KEYSTORE_BASE64, NIXTV_KEYSTORE_PASSWORD, NIXTV_KEY_ALIAS et
+# NIXTV_KEY_PASSWORD (voir docs/PUBLICATION.md). Sans eux, l'APK de debug est publié en
+# version préliminaire.
+
+on:
+  push:
+    branches: ['release/v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Plateforme Android 36
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
+
+      - name: Version (nom de branche = versionName de l'appli)
+        id: v
+        run: |
+          VERSION="${GITHUB_REF_NAME#release/v}"
+          APP_VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          if [ "$VERSION" != "$APP_VERSION" ]; then
+            echo "::error::Branche release/v$VERSION mais versionName = $APP_VERSION dans app/build.gradle.kts"
+            exit 1
+          fi
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "::error::La version v$VERSION existe déjà : prendre le numéro suivant."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Clé de signature
+        id: key
+        env:
+          KEYSTORE_B64: ${{ secrets.NIXTV_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/nixtv.jks"
+            echo "file=$RUNNER_TEMP/nixtv.jks" >> "$GITHUB_OUTPUT"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Pas de clé (secret NIXTV_KEYSTORE_BASE64) : publication de l'APK de debug en version préliminaire."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: APK signé
+        if: steps.key.outputs.signed == 'true'
+        env:
+          NIXTV_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
+          NIXTV_KEYSTORE_PASSWORD: ${{ secrets.NIXTV_KEYSTORE_PASSWORD }}
+          NIXTV_KEY_ALIAS: ${{ secrets.NIXTV_KEY_ALIAS }}
+          NIXTV_KEY_PASSWORD: ${{ secrets.NIXTV_KEY_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "NixTVHome-${{ steps.v.outputs.version }}.apk"
+          # Vérifie que l'APK n'est PAS signé avec la clé de debug.
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "NixTVHome-${{ steps.v.outputs.version }}.apk" | tee certs.txt
+          if grep -q "CN=Android Debug" certs.txt; then echo "::error::APK signé avec la clé de debug"; exit 1; fi
+
+      - name: APK de debug (en attendant la clé)
+        if: steps.key.outputs.signed != 'true'
+        run: |
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "NixTVHome-${{ steps.v.outputs.version }}.apk"
+
+      - name: Somme SHA-256
+        run: sha256sum "NixTVHome-${{ steps.v.outputs.version }}.apk" > "NixTVHome-${{ steps.v.outputs.version }}.apk.sha256"
+
+      - name: Version GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+          SIGNED: ${{ steps.key.outputs.signed }}
+        run: |
+          NOTES=$(awk "/^## \\[?$VERSION/{f=1;next} /^## /{if(f)exit} f" CHANGELOG.md)
+          [ -n "$NOTES" ] || NOTES="NixTV Home $VERSION"
+          FLAGS=""
+          if [ "$SIGNED" != "true" ]; then
+            FLAGS="--prerelease"
+            NOTES="$NOTES
+
+          > Version préliminaire : APK de debug (pas encore de clé de signature stable). Pour passer à une version signée, il faudra désinstaller celle-ci une fois."
+          fi
+          gh release create "v$VERSION" $FLAGS --target "$GITHUB_SHA" --title "NixTV Home $VERSION" --notes "$NOTES" \
+            "NixTVHome-$VERSION.apk" "NixTVHome-$VERSION.apk.sha256"

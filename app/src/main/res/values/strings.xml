@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">GlowHome TV</string>
-    <string name="accessibility_description">GlowHome TV (experimental): opens GlowHome instantly when you press Home. Reads no screen content; only watches the Home key and Amazon Home windows.</string>
+    <string name="app_name">NixTV Home</string>
+    <string name="accessibility_description">NixTV Home (expérimental) : ouvre NixTV Home dès que vous appuyez sur Accueil. Ne lit aucun contenu de l’écran ; surveille seulement la touche Accueil et les fenêtres de l’accueil Amazon.</string>
 </resources>

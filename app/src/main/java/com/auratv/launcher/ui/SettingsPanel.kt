@@ -69,13 +69,14 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     private val p: Prefs get() = activity.prefs
     private val sections = listOf(
-        SectionDef("Appearance", R.drawable.ic_appearance) { appearancePage() },
-        SectionDef("Apps", R.drawable.ic_apps) { appsPage() },
-        SectionDef("Layout", R.drawable.ic_layout) { layoutPage() },
-        SectionDef("System", R.drawable.ic_system) { systemPage() },
-        SectionDef("Kids Mode", R.drawable.ic_apps) { kidsPage() },
-        SectionDef("Remote Buttons", R.drawable.ic_remote) { remotePage() },
-        SectionDef("About", R.drawable.ic_about) { aboutPage() },
+        SectionDef("NixTV", R.drawable.ic_tv_inputs) { nixPage() },
+        SectionDef("Apparence", R.drawable.ic_appearance) { appearancePage() },
+        SectionDef("Applis", R.drawable.ic_apps) { appsPage() },
+        SectionDef("Disposition", R.drawable.ic_layout) { layoutPage() },
+        SectionDef("Système", R.drawable.ic_system) { systemPage() },
+        SectionDef("Mode enfants", R.drawable.ic_apps) { kidsPage() },
+        SectionDef("Boutons de la télécommande", R.drawable.ic_remote) { remotePage() },
+        SectionDef("À propos", R.drawable.ic_about) { aboutPage() },
     )
     private var section = 0
     private val stack = ArrayList<Page>()
@@ -193,13 +194,13 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     /** Opens the Kids Mode page (from the Kids Mode chip on Home before any kids apps are chosen). */
     fun openKidsMode() {
-        val i = sections.indexOfFirst { it.title == "Kids Mode" }
+        val i = sections.indexOfFirst { it.title == "Mode enfants" }
         if (i >= 0) showSection(i)
     }
 
     /** Opens System → Home Button directly (from the first-start prompt on Fire TV). */
     fun openHomeButton() {
-        val i = sections.indexOfFirst { it.title == "System" }
+        val i = sections.indexOfFirst { it.title == "Système" }
         if (i < 0) return
         showSection(i)
         push(homeButtonPage())
@@ -263,7 +264,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         pageToken++
         crumb.text = when {
             stack.size <= 1 -> ""
-            sections[section].title == "Remote Buttons" -> stack.first().title.uppercase()
+            sections[section].title == "Boutons de la télécommande" -> stack.first().title.uppercase()
             else -> stack.dropLast(1).joinToString("  ›  ") { it.title }.uppercase()
         }
         crumb.visibility = if (stack.size > 1) View.VISIBLE else View.GONE
@@ -394,10 +395,10 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         }
         is RemoteChoices -> LinearLayout(ctx).apply {
             layoutParams = lp(12.dp)
-            val direct = remoteCard(R.drawable.ic_remote, "Change a button on GlowHome",
-                "Open an app with a button while you’re on Home.", 0xff26364b.toInt(), item.direct)
-            val branded = remoteCard(R.drawable.ic_app_redirect, "Redirect an app button",
-                "For buttons like Netflix that open an app immediately.", 0xff303249.toInt(), item.branded)
+            val direct = remoteCard(R.drawable.ic_remote, "Changer un bouton sur NixTV Home",
+                "Ouvrir une appli d’un bouton quand vous êtes sur l’accueil.", 0xff26364b.toInt(), item.direct)
+            val branded = remoteCard(R.drawable.ic_app_redirect, "Rediriger un bouton d’appli",
+                "Pour les boutons comme Netflix qui ouvrent directement une appli.", 0xff303249.toInt(), item.branded)
             addView(direct, LinearLayout.LayoutParams(0, -1, 1f))
             addView(branded, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = 12.dp })
         }
@@ -569,87 +570,87 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     // ---------------------------------------------------------------- pages
 
-    private fun minutesLabel(m: Int) = when (m) { 0 -> "Never"; 60 -> "Every hour"; else -> "Every $m minutes" }
+    private fun minutesLabel(m: Int) = when (m) { 0 -> "Jamais"; 60 -> "Toutes les heures"; else -> "Toutes les $m minutes" }
 
-    private fun appearancePage() = Page("Appearance") {
+    private fun appearancePage() = Page("Apparence") {
         listOf(
-            Section("Theme"),
+            Section("Thème"),
             ThemeCards,
-            Section("Accent Colour"),
+            Section("Couleur d’accent"),
             Swatches,
-            Section("Display"),
-            Toggle("Show Clock", get = { p.showClock }, set = { p.showClock = it; activity.applyAppearance() }),
-            Toggle("Show Date", get = { p.showDate }, set = { p.showDate = it; activity.applyAppearance() }),
-            Choice("Clock Format", listOf("System", "12-hour", "24-hour"), { p.clockFormat }, { p.clockFormat = it; activity.applyAppearance() }),
-            Choice("Background", listOf("Solid", "Ambient glow"), { if (p.wallpaperType == Prefs.TYPE_GLOW) 1 else 0 }, {
+            Section("Affichage"),
+            Toggle("Afficher l’heure", get = { p.showClock }, set = { p.showClock = it; activity.applyAppearance() }),
+            Toggle("Afficher la date", get = { p.showDate }, set = { p.showDate = it; activity.applyAppearance() }),
+            Choice("Format de l’heure", listOf("Système", "12-hour", "24-hour"), { p.clockFormat }, { p.clockFormat = it; activity.applyAppearance() }),
+            Choice("Fond", listOf("Uni", "Lueur d’ambiance"), { if (p.wallpaperType == Prefs.TYPE_GLOW) 1 else 0 }, {
                 p.wallpaperType = if (it == 1) Prefs.TYPE_GLOW else Prefs.TYPE_SOLID
                 activity.wallpaper.refresh(); activity.applyAppearance()
-            }, "Solid is the lightest; Ambient glow takes the colour of the focused app"),
-            Toggle("Greeting", "“Good Evening” above the clock", { p.showGreeting }, { p.showGreeting = it; activity.applyAppearance() }),
-            Toggle("Kids Mode button", "On Home, next to Settings", { p.showKidsChip }, { p.showKidsChip = it; activity.applyAppearance() }),
+            }, "Uni est le plus léger ; la lueur prend la couleur de l’appli sélectionnée"),
+            Toggle("Salutation", "« Bonsoir » au-dessus de l’heure", { p.showGreeting }, { p.showGreeting = it; activity.applyAppearance() }),
+            Toggle("Bouton Mode enfants", "Sur l’accueil, à côté de Paramètres", { p.showKidsChip }, { p.showKidsChip = it; activity.applyAppearance() }),
         )
     }
 
-    private fun wallpapersPage() = Page("Wallpapers") {
+    private fun wallpapersPage() = Page("Fonds d’écran") {
         val cat = activity.wallpaper.catalog
         val all = cat.all(p.importedWallpapers).map { it.id to it.name }
         val items = ArrayList<Item>()
         val types = listOf(Prefs.TYPE_SOLID, Prefs.TYPE_GLOW, Prefs.TYPE_IMAGE)
-        items += Choice("Background", listOf("Solid", "Ambient glow", "Wallpaper"),
+        items += Choice("Fond", listOf("Uni", "Lueur d’ambiance", "Fond d’écran"),
             { types.indexOf(p.wallpaperType).let { if (it < 0) 2 else it } }, {
             p.wallpaperType = types[it]
             activity.wallpaper.refresh()
             activity.applyAppearance()
-        }, "Solid is the lightest; Ambient glow takes the colour of the focused app")
+        }, "Uni est le plus léger ; la lueur prend la couleur de l’appli sélectionnée")
         items += WallpaperGrid(all, if (p.wallpaperType == Prefs.TYPE_IMAGE) p.wallpaperId else null) { id ->
             activity.wallpaper.select(id)
             activity.applyAppearance()
             reload()
         }
         items += Buttons(listOf(
-            Triple(R.drawable.ic_add_image, "Add Custom Wallpaper") { activity.withStoragePermission { push(importPage()) } },
+            Triple(R.drawable.ic_add_image, "Ajouter un fond personnel") { activity.withStoragePermission { push(importPage()) } },
         ))
-        items += Choice("Change Wallpaper", Prefs.ROTATION_CHOICES.map { minutesLabel(it) },
+        items += Choice("Changer de fond", Prefs.ROTATION_CHOICES.map { minutesLabel(it) },
             { Prefs.ROTATION_CHOICES.indexOf(p.rotationMinutes).coerceAtLeast(0) },
             { p.rotationMinutes = Prefs.ROTATION_CHOICES[it]; p.lastWallpaperChange = System.currentTimeMillis(); activity.wallpaper.refresh() })
-        items += Section("Video")
-        items += Nav("Video Wallpaper", { if (p.wallpaperType == Prefs.TYPE_VIDEO) "On · " + File(p.videoPath).name else "Use a local MP4 (muted)" }) {
+        items += Section("Vidéo")
+        items += Nav("Fond vidéo", { if (p.wallpaperType == Prefs.TYPE_VIDEO) "Activé · " + File(p.videoPath).name else "Utiliser un MP4 local (sans le son)" }) {
             activity.withStoragePermission { push(videoPage()) }
         }
-        if (p.importedWallpapers.isNotEmpty()) items += Nav("Remove Imported Wallpapers") { push(removeImportsPage()) }
+        if (p.importedWallpapers.isNotEmpty()) items += Nav("Retirer les fonds importés") { push(removeImportsPage()) }
         items
     }
 
-    private fun importPage() = Page("Add Custom Wallpaper") {
+    private fun importPage() = Page("Ajouter un fond personnel") {
         val files = activity.wallpaper.catalog.scanMedia(video = false)
         if (files.isEmpty()) listOf(
-            Info("No images found. Copy JPG or PNG files to /sdcard/AuraTV (for example with Downloader or adb push), then come back here.", ""),
+            Info("Aucune image trouvée. Copiez des fichiers JPG ou PNG dans /sdcard/AuraTV (par exemple avec Downloader ou adb push), puis revenez ici.", ""),
         ) else files.map { f ->
-            Pick(f.name, f.parentFile?.name + " · " + (f.length() / 1024) + " KB", false,
+            Pick(f.name, f.parentFile?.name + " · " + (f.length() / 1024) + " Ko", false,
                 thumb = { cb -> activity.loadFileThumb(f, cb) }) {
                 activity.importWallpaper(f) { pop() }
             }
         }
     }
 
-    private fun removeImportsPage() = Page("Remove Imported") {
+    private fun removeImportsPage() = Page("Retirer les fonds importés") {
         p.importedWallpapers.mapIndexed { i, id ->
-            Pick("Imported ${i + 1}", "Select to delete", false, thumb = { cb -> activity.loadThumb(id, cb) }) {
+            Pick("Import ${i + 1}", "OK pour supprimer", false, thumb = { cb -> activity.loadThumb(id, cb) }) {
                 activity.removeImported(id)
                 if (p.importedWallpapers.isEmpty()) pop() else reload()
             }
         }
     }
 
-    private fun videoPage() = Page("Video Wallpaper") {
+    private fun videoPage() = Page("Fond vidéo") {
         val files = activity.wallpaper.catalog.scanMedia(video = true)
         val items = ArrayList<Item>()
-        items += Info("Plays muted (the audio track is never opened) and is hardware decoded. Cinematic images use less power.", "")
-        if (p.wallpaperType == Prefs.TYPE_VIDEO) items += Action("Switch Back to Images") {
+        items += Info("Lu sans le son (la piste audio n’est jamais ouverte) et décodé par la puce. Les images cinématiques consomment moins.", "")
+        if (p.wallpaperType == Prefs.TYPE_VIDEO) items += Action("Revenir aux images") {
             p.wallpaperType = Prefs.TYPE_IMAGE; activity.wallpaper.refresh(); reload()
         }
-        if (files.isEmpty()) items += Info("No videos found. Copy an MP4 (H.264, 1080p recommended) to /sdcard/AuraTV or Movies.", "")
-        for (f in files) items += Pick(f.name, f.parentFile?.name + " · " + (f.length() / (1024 * 1024)) + " MB",
+        if (files.isEmpty()) items += Info("Aucune vidéo trouvée. Copiez un MP4 (H.264, 1080p conseillé) dans /sdcard/AuraTV ou Movies.", "")
+        for (f in files) items += Pick(f.name, f.parentFile?.name + " · " + (f.length() / (1024 * 1024)) + " Mo",
             p.wallpaperType == Prefs.TYPE_VIDEO && p.videoPath == f.path, null) {
             p.videoPath = f.path
             p.wallpaperType = Prefs.TYPE_VIDEO
@@ -660,29 +661,29 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         items
     }
 
-    private fun appsPage() = Page("Apps") {
+    private fun appsPage() = Page("Applis") {
         listOf(
-            Nav("Favourites", { "${p.favorites.size} pinned · choose which apps appear" }) { push(favoritesPage()) },
-            Nav("Hidden Apps", { "${p.hidden.size} hidden" }) { push(hiddenPage()) },
-            Toggle("Add New TV Apps to Favourites", get = { p.autoAddNew }, set = { p.autoAddNew = it }),
-            Toggle("Show System Utilities", "Non-TV system apps such as file managers", { p.showSystemApps },
+            Nav("Favoris", { "${p.favorites.size} épinglées · choisissez les applis affichées" }) { push(favoritesPage()) },
+            Nav("Applis masquées", { "${p.hidden.size} masquée(s)" }) { push(hiddenPage()) },
+            Toggle("Ajouter les nouvelles applis TV aux favoris", get = { p.autoAddNew }, set = { p.autoAddNew = it }),
+            Toggle("Afficher les utilitaires système", "Applis système hors TV, comme les gestionnaires de fichiers", { p.showSystemApps },
                 { p.showSystemApps = it; activity.rebuildHome() }),
-            Choice("All Apps Order", listOf("A–Z", "Recently installed"), { p.allAppsSort }, { p.allAppsSort = it; activity.rebuildHome() }),
-            Action("Refresh App List", "Re-scan installed apps and redraw icons") {
-                activity.tiles.clearAll(); activity.repo.refresh(); activity.toast("Refreshing apps…")
+            Choice("Ordre de toutes les applis", listOf("A–Z", "Installées récemment"), { p.allAppsSort }, { p.allAppsSort = it; activity.rebuildHome() }),
+            Action("Actualiser la liste des applis", "Relire les applis installées et redessiner les icônes") {
+                activity.tiles.clearAll(); activity.repo.refresh(); activity.toast("Actualisation des applis…")
             },
-            Action("Reset Favourites", "Back to the automatic selection") {
-                activity.openOverlay(ConfirmOverlay(activity, "Reset favourites?",
-                    "Your pinned apps and their order will be replaced with the default selection.",
-                    listOf("Reset" to { activity.resetFavorites() }, "Cancel" to {})))
+            Action("Réinitialiser les favoris", "Revenir à la sélection automatique") {
+                activity.openOverlay(ConfirmOverlay(activity, "Réinitialiser les favoris ?",
+                    "Vos applis épinglées et leur ordre seront remplacés par la sélection par défaut.",
+                    listOf("Réinitialiser" to { activity.resetFavorites() }, "Annuler" to {})))
             },
         )
     }
 
-    private fun favoritesPage() = Page("Favourites") {
+    private fun favoritesPage() = Page("Favoris") {
         val favs = p.favorites.toHashSet()
         AppOrdering.sortForAllApps(AppOrdering.visible(activity.repo.apps, p.hiddenSet(), p.showSystemApps), 0).map { e ->
-            Pick(e.label, if (e.key in favs) "On Home" else null, e.key in favs,
+            Pick(e.label, if (e.key in favs) "Sur l’accueil" else null, e.key in favs,
                 thumb = { cb -> activity.tiles.get(e, Style.tileW(p.iconSize), Style.tileH(p.iconSize)) { cb(it) }?.let(cb) }) {
                 activity.setFavorite(e, e.key !in p.favorites)
                 reload()
@@ -690,12 +691,12 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         }
     }
 
-    private fun hiddenPage() = Page("Hidden Apps") {
+    private fun hiddenPage() = Page("Applis masquées") {
         val hidden = p.hiddenSet()
         val apps = activity.repo.apps.filter { it.key in hidden }
-        if (apps.isEmpty()) listOf(Info("No hidden apps. Hold Select on any app and choose Hide.", ""))
+        if (apps.isEmpty()) listOf(Info("Aucune appli masquée. Maintenez OK sur une appli et choisissez Masquer.", ""))
         else apps.map { e ->
-            Pick(e.label, "Select to show again", false,
+            Pick(e.label, "OK pour réafficher", false,
                 thumb = { cb -> activity.tiles.get(e, Style.tileW(p.iconSize), Style.tileH(p.iconSize)) { cb(it) }?.let(cb) }) {
                 activity.setHidden(e, false)
                 reload()
@@ -703,12 +704,12 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         }
     }
 
-    private fun kidsPage() = Page("Kids Mode") {
+    private fun kidsPage() = Page("Mode enfants") {
         val family = activity.family
         listOf(
-            Action("Start kids mode", "Show only the apps you choose. Exit with your PIN.") { activity.startKidsMode() },
-            Nav("Apps kids can see", { "${activity.repo.apps.count { it.packageName in family.allowed }} selected" }) {
-                push(Page("Apps kids can see") {
+            Action("Lancer le mode enfants", "N’affiche que les applis choisies. Sortie avec votre code.") { activity.startKidsMode() },
+            Nav("Applis visibles par les enfants", { "${activity.repo.apps.count { it.packageName in family.allowed }} choisie(s)" }) {
+                push(Page("Applis visibles par les enfants") {
                     val selected = family.allowed
                     AppOrdering.sortForAllApps(activity.repo.apps, 0).map { app ->
                         Pick(app.label, null, app.packageName in selected, null) {
@@ -718,13 +719,13 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                     }
                 })
             },
-            Choice("Scenery", listOf("Automatic", "Day", "Night"), { p.kidsScenery },
-                { p.kidsScenery = it }, "Automatic uses daylight from 6 AM to 6 PM on this TV."),
-            Action("Set or change PIN", "If you forget your PIN, reinstall GlowHome to clear its local data.") {
+            Choice("Décor", listOf("Automatique", "Jour", "Nuit"), { p.kidsScenery },
+                { p.kidsScenery = it }, "Automatique : jour de 6 h à 18 h sur cette télé."),
+            Action("Choisir ou changer le code", "Code oublié ? Réinstallez NixTV Home pour effacer ses données.") {
                 val choose = { activity.pin.set { reload() } }
                 if (family.hasPin) activity.pin.verify(choose) else choose()
             },
-            Toggle("Require PIN for settings", "Also lock settings in normal mode.", { family.lockSettings }) { on ->
+            Toggle("Code pour les réglages", "Verrouille aussi les réglages en mode normal.", { family.lockSettings }) { on ->
                 val save = { family.lockSettings = on; reload() }
                 if (family.hasPin) activity.pin.verify(save) else activity.pin.set(save)
             }
@@ -732,78 +733,101 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     }
 
     fun resumeRemoteSetup() {
-        showSection(sections.indexOfFirst { it.title == "Remote Buttons" })
+        showSection(sections.indexOfFirst { it.title == "Boutons de la télécommande" })
         remoteButtons.resumeSetup()
     }
 
     private fun remotePage(): Page = remoteButtons.page()
 
     internal val remoteButtons = RemoteButtons(activity, ::push, { stack.lastOrNull() }, {
-        showSection(sections.indexOfFirst { it.title == "Remote Buttons" })
+        showSection(sections.indexOfFirst { it.title == "Boutons de la télécommande" })
         focusContent()
     }, ::reload)
 
-    private fun layoutPage() = Page("Layout") {
+    private fun layoutPage() = Page("Disposition") {
         val items = ArrayList<Item>()
-        items += Toggle("All Apps Grid on Home", "Every app in 4 columns; off shows one favourites row", { p.homeGrid },
-            { p.homeGrid = it; activity.applyAppearance(); reload() })
-        if (!p.homeGrid) { // these only apply to the single-row layout
-            items += Choice("Favourite Size", Style.SIZE_NAMES, { p.iconSize }, { p.iconSize = it; activity.applyAppearance() })
-            items += Choice("Position", listOf("Centred", "Lower"), { p.rowPosition }, { p.rowPosition = it; activity.applyAppearance() })
-            items += Toggle("Recently Used Row", get = { p.showRecentsRow }, set = { p.showRecentsRow = it; activity.refreshRecents(); activity.rebuildHome() })
-            items += Toggle("All Apps Row", "A third row with every other app", { p.showAppsRow }, { p.showAppsRow = it; activity.rebuildHome() })
+        // NixTV Home : toujours des rangées (la grille et la position du dock ont été retirées).
+        if (!p.homeGrid) {
+            items += Choice("Taille des favoris", Style.SIZE_NAMES, { p.iconSize }, { p.iconSize = it; activity.applyAppearance() })
+            items += Toggle("Rangée Utilisées récemment", get = { p.showRecentsRow }, set = { p.showRecentsRow = it; activity.refreshRecents(); activity.rebuildHome() })
+            items += Toggle("Rangée Toutes les applis", "Une rangée de plus avec toutes les autres applis", { p.showAppsRow }, { p.showAppsRow = it; activity.rebuildHome() })
         }
-        items += Choice("Interface Animation", listOf("Relaxed", "Normal", "Quick", "Off"), { p.uiAnimSpeed }, { p.uiAnimSpeed = it; Style.load(p) })
+        items += Choice("Animations", listOf("Douces", "Normales", "Rapides", "Désactivées"), { p.uiAnimSpeed }, { p.uiAnimSpeed = it; Style.load(p) })
         items
     }
 
-    private fun systemPage() = Page("System") {
+    private fun nixPage() = Page("NixTV") {
+        val installed = com.auratv.launcher.nixtv.NixTvLauncher.isInstalled(ctx)
+        listOf(
+            Info("NixTV", when {
+                !installed -> "Non installé"
+                activity.nixConnected() -> "Connecté"
+                else -> "Installé, sans rangées (version trop ancienne ?)"
+            }),
+            Toggle("Rangées NixTV", "Chaînes favorites, Reprendre et matchs en direct en haut de l’accueil",
+                { p.nixRows }, { p.nixRows = it; activity.applyAppearance() }),
+            Toggle("Grand fond flouté", "L’image de l’élément sélectionné, floutée, derrière l’accueil",
+                { p.heroBackdrop }, { p.heroBackdrop = it; activity.applyAppearance() }),
+            Action("Météo", "Ville affichée à côté de la date (Open-Meteo, sans compte)",
+                value = p.weatherCity.ifEmpty { "Désactivée" }) {
+                activity.openOverlay(TextInputOverlay(activity, "Ville pour la météo",
+                    "Exemple : Lyon. Laissez vide pour masquer la météo.", p.weatherCity) { city ->
+                    p.weatherCity = city.trim()
+                    p.weatherFetchedAt = 0L
+                    activity.refreshWeather(force = true)
+                    reload()
+                })
+            },
+        )
+    }
+
+    private fun systemPage() = Page("Système") {
         val items = ArrayList<Item>()
         val fire = HomeRedirect.isFireOs(ctx)
-        items += Action(if (fire) "Fire TV Settings" else "TV Settings", "Network, picture, sound, apps…", icon = R.drawable.ic_system) { activity.openSystemSettings() }
-        if (fire) items += Nav("Home Button", { homeButtonSummary() }) { push(homeButtonPage()) }
-        else items += Action("Make GlowHome Your Home Screen",
-            if (DefaultHome.isAuraHome(ctx)) "Done: the Home button opens GlowHome" else "So the Home button opens GlowHome") { activity.offerDefaultHome() }
-        items += Toggle("Keep the TV Light", "Release GlowHome’s cached artwork when you leave Home.",
+        items += Action(if (fire) "Réglages Fire TV" else "Réglages de la télé", "Réseau, image, son, applis…", icon = R.drawable.ic_system) { activity.openSystemSettings() }
+        if (fire) items += Nav("Touche Accueil", { homeButtonSummary() }) { push(homeButtonPage()) }
+        else items += Action("Faire de NixTV Home l’écran d’accueil",
+            if (DefaultHome.isAuraHome(ctx)) "C’est fait : la touche Accueil ouvre NixTV Home" else "Pour que la touche Accueil ouvre NixTV Home") { activity.offerDefaultHome() }
+        items += Toggle("Garder la télé légère", "Libère les images en cache quand vous quittez l’accueil.",
             { p.keepTvLight }, { p.keepTvLight = it })
-        items += Section("Backup")
-        items += Action("Back Up Settings", "Choose where to save your settings") { push(backupPage(true)) }
-        items += Action("Restore From Backup", "Choose a saved settings file") { push(backupPage(false)) }
-        items += Action("Reset GlowHome TV", "Theme, wallpaper, favourites — everything") {
-            activity.openOverlay(ConfirmOverlay(activity, "Reset GlowHome TV?",
-                "All settings, favourites and hidden apps go back to defaults. Imported images are kept.",
-                listOf("Reset everything" to { activity.resetAll() }, "Cancel" to {})))
+        items += Section("Sauvegarde")
+        items += Action("Sauvegarder les réglages", "Choisir où enregistrer vos réglages") { push(backupPage(true)) }
+        items += Action("Restaurer une sauvegarde", "Choisir un fichier de réglages") { push(backupPage(false)) }
+        items += Action("Réinitialiser NixTV Home", "Thème, fond, favoris : tout") {
+            activity.openOverlay(ConfirmOverlay(activity, "Réinitialiser NixTV Home ?",
+                "Tous les réglages, favoris et applis masquées reviennent par défaut. Les images importées sont gardées.",
+                listOf("Tout réinitialiser" to { activity.resetAll() }, "Annuler" to {})))
         }
         items
     }
 
-    private fun backupPage(export: Boolean) = Page(if (export) "Back Up Settings" else "Restore From Backup") {
+    private fun backupPage(export: Boolean) = Page(if (export) "Sauvegarder les réglages" else "Restaurer une sauvegarde") {
         buildList {
             val picker = activity.backupDocumentIntent(export)
-            if (picker != null) add(Action("Choose a file location", "USB or network shares available in your file picker") {
+            if (picker != null) add(Action("Choisir un emplacement", "Clés USB ou partages réseau proposés par le sélecteur de fichiers") {
                 activity.pickBackupDocument(picker, export)
             })
             val drives = com.auratv.launcher.settings.BackupFiles.usbFiles(ctx, export)
             if (picker == null && drives.isEmpty())
-                add(Info("Connect a USB drive, then reopen this page to choose it.", ""))
+                add(Info("Branchez une clé USB, puis rouvrez cette page pour la choisir.", ""))
             for (file in drives) {
                 val volume = file.path.substringBefore("/Android/")
-                add(Action("USB drive · $volume", if (export) "Disconnect the drive before a factory reset." else file.name) {
-                    if (export && file.exists()) activity.openOverlay(ConfirmOverlay(activity, "Replace USB backup?",
-                        file.path, listOf("Replace" to { activity.transferBackup(file, true) }, "Cancel" to {})))
+                add(Action("Clé USB · $volume", if (export) "Débranchez la clé avant une remise à zéro." else file.name) {
+                    if (export && file.exists()) activity.openOverlay(ConfirmOverlay(activity, "Remplacer la sauvegarde USB ?",
+                        file.path, listOf("Remplacer" to { activity.transferBackup(file, true) }, "Annuler" to {})))
                     else activity.transferBackup(file, export)
                 })
             }
-            add(Action("This TV", activity.backupFile().path) { activity.transferBackup(activity.backupFile(), export) })
-            if (export) add(Info("For a factory reset, keep a copy on a removable drive or a network share.", ""))
+            add(Action("Cette télé", activity.backupFile().path) { activity.transferBackup(activity.backupFile(), export) })
+            if (export) add(Info("Avant une remise à zéro, gardez une copie sur une clé ou un partage réseau.", ""))
         }
     }
 
     private fun homeButtonSummary(): String = when {
-        !HomeRedirect.isFireOs(ctx) -> "Not needed on this device"
-        !p.redirectEnabled -> "Off"
-        !HomeRedirect.hasUsageAccess(ctx) -> "On · needs one-time access"
-        else -> "On"
+        !HomeRedirect.isFireOs(ctx) -> "Inutile sur cet appareil"
+        !p.redirectEnabled -> "Désactivées"
+        !HomeRedirect.hasUsageAccess(ctx) -> "Activé · autorisation unique nécessaire"
+        else -> "Activé"
     }
 
     private fun applyRedirect() = HomeRedirect.apply(ctx, p)
@@ -811,87 +835,87 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     /** Overlay access: the system screen where the TV has one, otherwise the one-time ADB command. */
     private fun askOverlayAccess() {
         if (HomeRedirect.openOverlaySettings(activity)) return
-        activity.openOverlay(ConfirmOverlay(activity, "Allow GlowHome to cover Amazon Home",
-            "This TV has no on-screen switch for it. Run this once from a computer on the same network:\n\n" +
-                "${HomeRedirect.overlayCommand(ctx)}\n\nUntil then the cover stays off and Amazon Home shows as before. " +
-                "tools/aura-setup does this for you.",
+        activity.openOverlay(ConfirmOverlay(activity, "Autoriser NixTV Home à couvrir l’accueil Amazon",
+            "Cette télé n’a pas de réglage pour ça. Lancez une fois depuis un ordinateur du même réseau :\n\n" +
+                "${HomeRedirect.overlayCommand(ctx)}\n\nEn attendant, le cache reste désactivé et l’accueil Amazon s’affiche comme avant. " +
+                "tools/aura-setup le fait pour vous.",
             listOf("OK" to { reload() })))
     }
 
-    private fun homeButtonPage() = Page("Home Button") {
+    private fun homeButtonPage() = Page("Touche Accueil") {
         val items = ArrayList<Item>()
         if (!HomeRedirect.isFireOs(ctx)) {
-            items += Info("This device lets you choose GlowHome as the Home app directly.", "")
-            items += Action("Make GlowHome Your Home Screen") { activity.offerDefaultHome() }
+            items += Info("Cet appareil permet de choisir NixTV Home comme appli d’accueil directement.", "")
+            items += Action("Faire de NixTV Home l’écran d’accueil") { activity.offerDefaultHome() }
             return@Page items
         }
         val hijack = HomeRedirect.installedHijack(ctx)
-        items += Toggle("Open GlowHome With the Home Button", "Built into GlowHome — no extra app needed", { p.redirectEnabled }) { on ->
+        items += Toggle("Ouvrir NixTV Home avec la touche Accueil", "Intégré à NixTV Home, sans autre appli", { p.redirectEnabled }) { on ->
             if (on && hijack != null) {
-                activity.openOverlay(ConfirmOverlay(activity, "Launcher Hijack is installed",
-                    "If it is still redirecting Home to another launcher, the two will compete. While testing GlowHome's redirect, " +
-                        "stop Launcher Hijack (or point it at GlowHome). You can switch back at any time.",
-                    listOf("Turn on GlowHome's redirect" to { p.redirectEnabled = true; applyRedirect(); reload() }, "Cancel" to { reload() })))
+                activity.openOverlay(ConfirmOverlay(activity, "Launcher Hijack est installé",
+                    "S’il redirige encore la touche Accueil vers un autre lanceur, les deux se gêneront. Pendant l’essai de la redirection de NixTV Home, " +
+                        "arrêtez Launcher Hijack (ou faites-le pointer vers NixTV Home). Vous pourrez revenir en arrière.",
+                    listOf("Activer la redirection de NixTV Home" to { p.redirectEnabled = true; applyRedirect(); reload() }, "Annuler" to { reload() })))
             } else {
                 p.redirectEnabled = on
                 applyRedirect()
             }
         }
-        items += Toggle("Open GlowHome After Restart", "Open once when Fire TV finishes starting up",
+        items += Toggle("Ouvrir NixTV Home au démarrage", "S’ouvre une fois quand la Fire TV a fini de démarrer",
             { p.openAfterRestart }, { p.openAfterRestart = it; applyRedirect() })
         val access = HomeRedirect.hasUsageAccess(ctx)
-        items += Info("Usage access", if (access) "Granted ✓" else "Not granted")
-        if (!access) items += Info("Grant it once from a computer:\n${HomeRedirect.usageAccessCommand(ctx)}", "")
-        items += Choice("Detection Speed", HomeRedirect.SPEED_NAMES, { p.redirectSpeed }, { p.redirectSpeed = it; applyRedirect() },
-            "Fire OS holds app switches for about 5 s after Home; faster detection mainly helps after Back")
+        items += Info("Accès aux données d’utilisation", if (access) "Accordé ✓" else "Non accordé")
+        if (!access) items += Info("À accorder une fois depuis un ordinateur :\n${HomeRedirect.usageAccessCommand(ctx)}", "")
+        items += Choice("Vitesse de détection", HomeRedirect.SPEED_NAMES, { p.redirectSpeed }, { p.redirectSpeed = it; applyRedirect() },
+            "Fire OS bloque les changements d’appli environ 5 s après Accueil ; une détection rapide aide surtout après Retour")
         val overlay = CoverOverlay.permitted(ctx)
-        items += Toggle("Hide Amazon Home While Switching",
+        items += Toggle("Cacher l’accueil Amazon pendant le passage",
             when {
-                overlay -> "Covers the Amazon screen until GlowHome opens · Back stays on Amazon Home"
-                p.redirectCover -> "Off until overlay access is allowed (Amazon Home shows as before)"
-                else -> "Needs overlay access (asked when you turn this on)"
+                overlay -> "Couvre l’écran Amazon jusqu’à l’ouverture de NixTV Home · Retour reste sur l’accueil Amazon"
+                p.redirectCover -> "Désactivé tant que la superposition n’est pas autorisée (l’accueil Amazon s’affiche comme avant)"
+                else -> "Nécessite la superposition (demandée à l’activation)"
             },
             { p.redirectCover }) { on ->
             p.redirectCover = on
             applyRedirect()
             if (on && !CoverOverlay.permitted(ctx)) askOverlayAccess()
         }
-        items += Toggle("Double-Press Home for Amazon Home", "Press Home again within about 3 s of GlowHome appearing",
+        items += Toggle("Double appui sur Accueil pour l’accueil Amazon", "Appuyez encore sur Accueil dans les 3 s qui suivent l’arrivée de NixTV Home",
             { p.redirectDoublePress }, { p.redirectDoublePress = it; applyRedirect() })
-        items += Toggle("Keep Running in Background", "Recommended on 1.5 GB devices", { p.redirectResident },
+        items += Toggle("Rester actif en arrière-plan", "Conseillé sur les appareils de 1,5 Go", { p.redirectResident },
             { p.redirectResident = it; applyRedirect() })
-        items += Action("Open Amazon Home", "Once, without being redirected") {
-            if (!HomeRedirect.openAmazonHome(ctx)) activity.toast("Amazon Home is not available")
+        items += Action("Ouvrir l’accueil Amazon", "Une fois, sans redirection") {
+            if (!HomeRedirect.openAmazonHome(ctx)) activity.toast("L’accueil Amazon n’est pas disponible")
         }
-        items += Section("Experimental")
+        items += Section("Expérimental")
         val acc = HomeRedirect.accessibilityEnabled(ctx)
-        items += Toggle("Instant Mode (Accessibility)",
-            if (acc) "Accessibility service enabled · hold Home for Amazon Home" else "Needs the GlowHome accessibility service enabled (see README)",
+        items += Toggle("Mode instantané (accessibilité)",
+            if (acc) "Service d’accessibilité activé · maintenez Accueil pour l’accueil Amazon" else "Nécessite le service d’accessibilité de NixTV Home (voir README)",
             { p.redirectInstant }, { p.redirectInstant = it; applyRedirect() })
-        items += Section("Recent Redirects")
+        items += Section("Redirections récentes")
         val log = p.redirectLog
-        if (log.isEmpty()) items += Info("None yet", "")
+        if (log.isEmpty()) items += Info("Aucune pour l’instant", "")
         val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
         for (line in log.take(8)) {
             val parts = line.split('|')
             if (parts.size < 4) continue
             items += Info("${fmt.format(java.util.Date(parts[0].toLong()))} · ${parts[1].substringBefore(':')}",
-                "${parts[2]} ms  (detected in ${parts[3]} ms)")
+                "${parts[2]} ms  (détectée en ${parts[3]} ms)")
         }
         items
     }
 
-    private fun aboutPage() = Page("About") {
+    private fun aboutPage() = Page("À propos") {
         val rt = Runtime.getRuntime()
         listOf(
             Info("Version", BuildConfig.VERSION_NAME),
-            Info("Device", "${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"),
-            Info("Home ready in", activity.startupMs?.let { "$it ms" } ?: "—"),
-            Info("Launcher memory (PSS)", "${android.os.Debug.getPss() / 1024} MB"),
-            Info("App heap in use", "${(rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)} MB"),
-            Info("Apps found", "${activity.repo.apps.size}"),
-            Info("Tuned for this TV", p.sp.getString("profile_label", null) ?: "—"),
-            Info("Privacy", "No accounts, no tracking"),
+            Info("Appareil", "${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"),
+            Info("Accueil prêt en", activity.startupMs?.let { "$it ms" } ?: "—"),
+            Info("Mémoire du lanceur (PSS)", "${android.os.Debug.getPss() / 1024} Mo"),
+            Info("Mémoire Java utilisée", "${(rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)} Mo"),
+            Info("Applis trouvées", "${activity.repo.apps.size}"),
+            Info("Réglé pour cette télé", p.sp.getString("profile_label", null) ?: "—"),
+            Info("Vie privée", "Aucun compte, aucun pistage"),
         )
     }
 
@@ -1013,7 +1037,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             isFocusable = true
             isClickable = true
             if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
-            contentDescription = if (auto) "Theme colour" else "Accent colour"
+            contentDescription = if (auto) "Couleur du thème" else "Couleur d’accent"
         }
 
         override fun onDraw(cv: Canvas) {
@@ -1027,7 +1051,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             paint.style = Paint.Style.FILL
             paint.color = color
             cv.drawCircle(r, r, r * 0.62f, paint)
-            if (auto && !selected) { // inner ring marks "theme default"
+            if (auto && !selected) { // inner ring marks "par défaut"
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f * Dp.density
                 paint.color = Style.withAlpha(Color.BLACK, 120)
                 cv.drawCircle(r, r, r * 0.36f, paint)
@@ -1076,7 +1100,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         }
     }
 
-    /** "Selected" marker: accent disc with a white ✓, drawn in one pass. */
+    /** "Choisi" marker: accent disc with a white ✓, drawn in one pass. */
     private class CheckBadge(c: Context) : View(c) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
