@@ -149,6 +149,39 @@ class HomeScreenshotTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun homeKeyGoesToAppsAndBackKeepsTheCard() {
+        tvMode()
+        Robolectric.setupContentProvider(FakeNixProvider::class.java, NixTvContract.AUTHORITY)
+        installApp(NixTvContract.PACKAGE, "NixTV")
+        listOf("org.exemple.films" to "Films Plus", "org.exemple.musique" to "Musique").forEach { (p, l) -> installApp(p, l) }
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(3000)
+        key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals("Cinéma Club", (focused(a) as TileCell).media?.title)
+
+        // Touche Accueil alors que le lanceur est affiché : première appli de « Applications ».
+        controller.newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        settle(900)
+        val home = focused(a) as TileCell
+        assertTrue("une appli, pas une chaîne", home.media == null)
+        assertEquals("NixTV", home.entry?.label)
+        val loc = IntArray(2); home.getLocationInWindow(loc)
+        assertTrue("rangée Applications amenée à l'écran", loc[1] in 0 until a.window.decorView.height - home.height)
+        capture(a, "accueil-touche-accueil")
+
+        // Ouvrir NixTV depuis une chaîne puis revenir par Retour (pas de nouvel intent) : même carte.
+        key(a, KeyEvent.KEYCODE_DPAD_UP)
+        val before = (focused(a) as TileCell).media?.title
+        assertNotNull(before)
+        controller.pause().stop()
+        settle(300)
+        controller.restart().start().resume()
+        settle(900)
+        assertEquals(before, (focused(a) as TileCell).media?.title)
+        controller.pause().stop().destroy()
+    }
+
     @Test fun homeWithoutNixTvHasNoNixRows() {
         tvMode()
         listOf("org.exemple.films" to "Films Plus", "org.exemple.musique" to "Musique").forEach { (p, l) -> installApp(p, l) }

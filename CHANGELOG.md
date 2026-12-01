@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4 — Touche Accueil et haut d’écran épuré (2026-12-01)
+
+Code de version 104. Contrat NixTV inchangé (version 2).
+
+- **Touche Accueil** : quand le lanceur est déjà affiché, ou pour y revenir depuis une autre appli (Fire TV comprise), la sélection va sur la première appli de la rangée « Applications », rangée amenée à l’écran. Un retour par la touche Retour (depuis NixTV par exemple) garde la carte d’où on est parti.
+- **Plus de « Bonjour / Bonsoir / Bonne nuit »** au-dessus de l’heure ; le haut de l’écran est resserré.
+- Correction : au retour sur l’accueil, les rangées NixTV inchangées ne sont plus reconstruites, la carte sélectionnée garde donc le focus.
+
 ## 1.0.3 — Aperçu vidéo des chaînes (2026-12-01)
 
 Code de version 103. Contrat NixTV version 2 (colonne `preview`), compatible avec la version 1.

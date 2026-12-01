@@ -36,8 +36,11 @@ class HomeRow(context: Context) : ViewGroup(context) {
     fun indexOf(v: View): Int = strip.indexOfChild(v)
 
     fun setCells(cells: List<TileCell>) {
+        // Mêmes cartes dans le même ordre : rien à refaire (et la carte sélectionnée garde le focus).
+        if (cells.size == strip.childCount && cells.indices.all { strip.getChildAt(it) === cells[it] }) return
         strip.removeAllViews()
         cells.forEachIndexed { i, c ->
+            (c.parent as? ViewGroup)?.removeView(c)
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             if (i > 0) lp.leftMargin = spacing
             strip.addView(c, lp)

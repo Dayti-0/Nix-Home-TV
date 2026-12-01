@@ -67,7 +67,6 @@ class MainActivity : Activity() {
     private lateinit var overlayLayer: FrameLayout
     private lateinit var glowView: GlowBackdrop
     private lateinit var ampm: TextClock
-    private lateinit var greeting: TextView
     private lateinit var clockDivider: View
     private var addCell: TileCell? = null
     private lateinit var clock: TextClock
@@ -388,7 +387,6 @@ class MainActivity : Activity() {
         stopPreview()
         repo.removeListener(appsListener)
         // Bg.main outlives the activity: a pending hourly tick would keep this instance alive after recreate().
-        Bg.main.removeCallbacks(greetingTick)
         Bg.main.removeCallbacks(keepLight)
         Bg.main.removeCallbacks(homePrompt)
         super.onDestroy()
@@ -441,7 +439,19 @@ class MainActivity : Activity() {
         pin.dismiss()
         if (moveKey != null) endMove()
         while (overlays.isNotEmpty()) closeOverlay(overlays.last(), animate = false)
-        focusHome()
+        // Touche Accueil (ou retour au lanceur par Accueil, Fire TV comprise) : rangée « Applications ».
+        // Un retour par la touche Retour ne passe pas ici : la carte de départ reste sélectionnée.
+        focusApps()
+    }
+
+    /** Première appli de la rangée « Applications », rangée amenée sous le bandeau. */
+    fun focusApps() {
+        if (prefs.homeGrid) { focusFavorites(); return }
+        val first = favRow.cellAt(0) ?: run { focusTop(); return }
+        favRow.scrollToIndex(0, false)
+        if (!first.requestFocus()) return
+        lastFavIndex = 0
+        ensureRowVisible(favRow)
     }
 
     /**
@@ -531,11 +541,7 @@ class MainActivity : Activity() {
         root.addView(homeLayer, full())
         root.addView(overlayLayer, full())
 
-        // ---- greeting, clock and date (top-left) ----
-        greeting = TextView(this).apply {
-            sizeDp(12f); typeface = Style.MEDIUM; letterSpacing = 0.22f; includeFontPadding = false
-            isAllCaps = true
-        }
+        // ---- heure et date (en haut à gauche ; plus de « Bonsoir » au-dessus) ----
         clock = TextClock(this).apply { sizeDp(44f); typeface = Style.LIGHT; includeFontPadding = false }
         ampm = TextClock(this).apply {
             sizeDp(14f); typeface = Style.MEDIUM; includeFontPadding = false; letterSpacing = 0.08f
@@ -562,9 +568,8 @@ class MainActivity : Activity() {
         }
         val topLeft = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(greeting, LinearLayout.LayoutParams(wrap(), wrap()))
             // Explicit WRAP so neither line is sized to the other (that once clipped "AM" to "A").
-            addView(timeLine, LinearLayout.LayoutParams(wrap(), wrap()).apply { topMargin = 10.dp })
+            addView(timeLine, LinearLayout.LayoutParams(wrap(), wrap()))
         }
         homeLayer.addView(topLeft, FrameLayout.LayoutParams(wrap(), wrap(), Gravity.TOP or Gravity.START).apply {
             leftMargin = safeH; topMargin = safeV + 4.dp
@@ -665,7 +670,7 @@ class MainActivity : Activity() {
             addView(hint, LinearLayout.LayoutParams(match(), wrap()))
         }
         homeLayer.addView(heroBlock, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.58f).toInt(), wrap(), Gravity.TOP or Gravity.START).apply {
-            leftMargin = safeH; topMargin = safeV + 92.dp
+            leftMargin = safeH; topMargin = safeV + 70.dp
         })
         fun nixRow() = HomeRow(this).apply {
             setPadding(safeH, 12.dp, safeH, 6.dp)
@@ -898,7 +903,7 @@ class MainActivity : Activity() {
     private fun bindNixRows() {
         if (kidsHome != null) return
         val show = prefs.nixRows && !prefs.homeGrid
-        val focusedKey = (currentFocus as? TileCell)?.let { cellKey(it) }
+        val focusedKey = ((currentFocus ?: window.decorView.findFocus()) as? TileCell)?.let { cellKey(it) }
         val hadNix = channelsRow.cellCount + liveRow.cellCount + resumeRow.cellCount > 0
         val used = HashSet<String>()
         fun fill(header: TextView, row: HomeRow, items: List<com.auratv.launcher.nixtv.NixItem>, w: Int, h: Int) {
@@ -932,7 +937,6 @@ class MainActivity : Activity() {
             cell.setOnLongClickListener { cell.media?.let { openNix(it) }; true }
             nixCells[k] = cell
         }
-        (c.parent as? ViewGroup)?.removeView(c)
         if (c.media != item) {
             val art = NixCardArt(c.tile, item)
             c.media = item
@@ -981,9 +985,6 @@ class MainActivity : Activity() {
 
     private fun rowFraction(idx: Int, count: Int) = if (count <= 1) 0f else idx * 2f / (count - 1) - 1f
 
-    /** "Bonsoir" etc. Re-evaluated whenever Home becomes visible and on each hour boundary. */
-    private val greetingTick = Runnable { updateGreeting() }
-
     /** Our own minute tick for the TextClocks (some TVs stop sending ACTION_TIME_TICK). */
     private val clockTicker = MinuteTicker {
         // Re-setting a TextClock's format makes it re-read the time.
@@ -1006,21 +1007,6 @@ class MainActivity : Activity() {
     fun refreshWeather(force: Boolean = false) {
         updateWeather()
         com.auratv.launcher.weather.Weather.refreshIfStale(this, prefs, force) { if (!isDestroyed) updateWeather() }
-    }
-
-    private fun updateGreeting() {
-        val h = java.util.Calendar.getInstance().apply { timeInMillis = com.auratv.launcher.nixtv.NixClock.now() }
-            .get(java.util.Calendar.HOUR_OF_DAY)
-        greeting.text = when (h) {
-            in 5..11 -> "Bonjour"
-            in 12..16 -> "Bon après-midi"
-            in 17..21 -> "Bonsoir"
-            else -> "Bonne nuit"
-        }
-        Bg.main.removeCallbacks(greetingTick)
-        val cal = java.util.Calendar.getInstance()
-        val msToHour = (60 - cal.get(java.util.Calendar.MINUTE)) * 60_000L - cal.get(java.util.Calendar.SECOND) * 1000L
-        Bg.main.postDelayed(greetingTick, msToHour + 1_000)
     }
 
     /** Applies theme, sizes, clock, layout. Cheap enough to call on every settings change (live preview). */
@@ -1046,8 +1032,6 @@ class MainActivity : Activity() {
         date.visibility = if (prefs.showDate) View.VISIBLE else View.GONE
         clockDivider.setBackgroundColor(Style.withAlpha(t.text, 90))
         clockDivider.visibility = if (prefs.showDate && prefs.showClock) View.VISIBLE else View.GONE
-        greeting.setTextColor(Style.withAlpha(t.text, 205))
-        greeting.visibility = if (prefs.showGreeting) View.VISIBLE else View.GONE
         heroTitle.setTextColor(t.text)
         heroMeta.setTextColor(Style.withAlpha(t.text, 225))
         heroDesc.setTextColor(Style.withAlpha(t.text, 190))
@@ -1063,7 +1047,6 @@ class MainActivity : Activity() {
         appsHeader.setTextColor(Style.withAlpha(t.text, 205))
         for (h in listOf(favHeader, channelsHeader, resumeHeader, liveHeader)) h.setTextColor(Style.withAlpha(t.text, 205))
         recentsHeader.setTextColor(Style.withAlpha(t.text, 205))
-        updateGreeting()
 
         positionColumn()
         cellCache.values.forEach { it.applyTheme() }

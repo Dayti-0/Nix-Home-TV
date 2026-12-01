@@ -37,7 +37,6 @@ class Prefs(context: Context) {
     // Appearance
     var themeId by str("theme", "nixtv")
     var accentColor by int("accent", 0)
-    var showGreeting by bool("greeting", true)
     var showKidsChip by bool("kids_chip", false)
     var showTagline by bool("tagline", true)
     var iconSize by int("icon_size", 1)

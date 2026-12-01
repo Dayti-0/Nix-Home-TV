@@ -586,7 +586,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                 p.wallpaperType = if (it == 1) Prefs.TYPE_GLOW else Prefs.TYPE_SOLID
                 activity.wallpaper.refresh(); activity.applyAppearance()
             }, "Uni est le plus léger ; la lueur prend la couleur de l’appli sélectionnée"),
-            Toggle("Salutation", "« Bonsoir » au-dessus de l’heure", { p.showGreeting }, { p.showGreeting = it; activity.applyAppearance() }),
             Toggle("Bouton Mode enfants", "Sur l’accueil, à côté de Paramètres", { p.showKidsChip }, { p.showKidsChip = it; activity.applyAppearance() }),
         )
     }
