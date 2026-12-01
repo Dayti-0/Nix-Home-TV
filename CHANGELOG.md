@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 — Première version signée (2026-12-01)
+
+Code de version 102. Aucun changement d’interface.
+
+- APK signé avec la clé stable de NixTV Home (format PKCS12) : les prochaines mises à jour s’installeront par-dessus sans désinstaller. Pour passer d’une version préliminaire (1.0.0 ou 1.0.1) à celle-ci, il faut désinstaller une dernière fois.
+
 ## 1.0.1 — Grande image et finitions (2026-12-01)
 
 Code de version 101. Contrat NixTV inchangé (version 1).

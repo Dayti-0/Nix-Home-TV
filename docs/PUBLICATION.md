@@ -30,6 +30,10 @@ Puis, sur GitHub : dépôt `glowhome-tv-launcher` → **Settings › Secrets and
 | `NIXTV_KEY_ALIAS` | `nixtv` |
 | `NIXTV_KEY_PASSWORD` | le mot de passe de la clé (le même si `keytool` n’en a pas demandé d’autre) |
 
+Le fichier peut être au format JKS ou PKCS12 (par exemple créé avec openssl) : le build le lit en
+PKCS12 par défaut ; pour un vrai fichier JKS, ajoutez la variable `NIXTV_KEYSTORE_TYPE=jks` au
+workflow.
+
 Gardez `nixtv-home.jks` et ses mots de passe en lieu sûr (gestionnaire de mots de passe) : sans
 eux, plus aucune mise à jour possible sans désinstaller. Ne les mettez jamais dans le dépôt.
 

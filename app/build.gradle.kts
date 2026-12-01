@@ -15,8 +15,8 @@ android {
         // the primary target (Fire TV Stick 4K, Fire OS 6) is API 25.
         minSdk = 22
         targetSdk = 34
-        versionCode = 101
-        versionName = "1.0.1"
+        versionCode = 102
+        versionName = "1.0.2"
         // Fire TV Stick 4K is armeabi-v7a, but there is no native code, so the APK is ABI-neutral.
     }
 
@@ -31,6 +31,8 @@ android {
             val creds = rootProject.file("keystore/signing.properties")
             if (envKs != null && envKs.exists()) {
                 storeFile = envKs
+                // Clé créée avec openssl (PKCS12), même si le fichier porte l'extension .jks.
+                storeType = System.getenv("NIXTV_KEYSTORE_TYPE") ?: "pkcs12"
                 storePassword = System.getenv("NIXTV_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("NIXTV_KEY_ALIAS") ?: "nixtv"
                 keyPassword = System.getenv("NIXTV_KEY_PASSWORD") ?: System.getenv("NIXTV_KEYSTORE_PASSWORD")
