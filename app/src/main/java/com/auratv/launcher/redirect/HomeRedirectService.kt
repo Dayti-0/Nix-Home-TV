@@ -89,7 +89,7 @@ class HomeRedirectService : Service() {
                 return START_STICKY
             }
             HomeRedirect.ACTION_HIDE_COVER -> {
-                CoverOverlay.hide("GlowHome shown", CoverOverlay.HIDE_AFTER_ARRIVAL_MS)
+                CoverOverlay.hide("NixTV Home shown", CoverOverlay.HIDE_AFTER_ARRIVAL_MS)
                 if (started) return START_STICKY
                 // Not running (process was restarted): fall through and load the saved settings.
             }

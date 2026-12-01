@@ -10,14 +10,18 @@ import java.io.File;
 import java.util.Random;
 
 /**
- * Procedurally paints GlowHome TV's (formerly Aura TV) original wallpapers, launcher icon and TV banner.
+ * Procedurally paints NixTV Home's wallpapers, launcher icon and TV banner (art from GlowHome TV / Aura TV).
  * Everything here is generated from math — no third-party imagery — so the art is ours to ship.
  *
  * Usage: java tools/AuraArt.java <app/src/main directory>
  */
 public class AuraArt {
     /** The app's name as painted on the TV banner (the package and class names stay "aura"). */
-    static final String NAME = "GLOWHOME";
+    static final String NAME = "NIXTV";
+    static final String SUBTITLE = "HOME";
+    /** Helvetica Neue where it exists (macOS), else Inter, a close neo-grotesque. */
+    static final String FAMILY = java.util.Arrays.asList(GraphicsEnvironment.getLocalGraphicsEnvironment()
+        .getAvailableFontFamilyNames()).contains("Helvetica Neue") ? "Helvetica Neue" : "Inter";
 
     static final int W = 1920, H = 1080;
 
@@ -562,7 +566,7 @@ public class AuraArt {
         g.fillRect(0, 0, W2, H2);
         paintMark(g, W2 * 0.24, H2 * 0.5, H2 * 0.2);
         g.setColor(Color.WHITE);
-        Font f = new Font("Helvetica Neue", Font.PLAIN, (int) (H2 * 0.23));
+        Font f = new Font(FAMILY, Font.PLAIN, (int) (H2 * 0.23));
         java.util.Map<java.awt.font.TextAttribute, Object> attrs = new java.util.HashMap<>();
         attrs.put(java.awt.font.TextAttribute.TRACKING, 0.32);
         Font name = f.deriveFont(attrs);
@@ -571,8 +575,8 @@ public class AuraArt {
         g.setFont(name);
         g.drawString(NAME, (float) (W2 * 0.43), (float) (H2 * 0.585));
         g.setColor(new Color(255, 255, 255, 140));
-        g.setFont(new Font("Helvetica Neue", Font.PLAIN, (int) (H2 * 0.10)).deriveFont(attrs));
-        g.drawString("TV", (float) (W2 * 0.435), (float) (H2 * 0.75));
+        g.setFont(new Font(FAMILY, Font.PLAIN, (int) (H2 * 0.10)).deriveFont(attrs));
+        g.drawString(SUBTITLE, (float) (W2 * 0.435), (float) (H2 * 0.75));
         g.dispose();
         return scale(big, w, h);
     }

@@ -4,6 +4,7 @@
 
 Code de version 109. Contrat NixTV inchangé (version 2.1).
 
+- La bannière de l’appli (liste d’applis de la télé) affiche « NIXTV HOME » et non plus « GLOWHOME TV ».
 - Les cartes NixTV ne sont plus recréées à chaque mise à jour de NixTV : la carte sélectionnée ne rejoue plus son zoom ni son halo.
 - La barre d’avancement reste visible sur la chaîne sélectionnée (elle passait sous le contour).
 - Menu d’une appli : la vignette de l’en-tête n’est plus déformée.
