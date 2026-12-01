@@ -157,7 +157,7 @@ class NixCardArt(private val view: TileView, val item: NixItem) {
             item.isMatch -> drawMatch(c, w, h, now)
             else -> drawPoster(c, w, h)
         }
-        item.progress(now)?.let { if (it > 0f) drawProgress(c, w, h, it, inset = !item.isChannel) }
+        item.progress(now)?.let { if (it > 0f) drawProgress(c, w, h, it) }
     }
 
     private fun gradient(c: Canvas, w: Float, h: Float, base: Int) {
@@ -229,20 +229,14 @@ class NixCardArt(private val view: TileView, val item: NixItem) {
         }
     }
 
-    private fun drawProgress(c: Canvas, w: Float, h: Float, p: Float, inset: Boolean) {
+    /** Inside the card, clear of its edges: the focus ring never covers it. */
+    private fun drawProgress(c: Canvas, w: Float, h: Float, p: Float) {
         val th = 3f.dp
-        if (inset) {
-            val m = w * 0.08f; val y = h - m * 0.9f
-            r.set(m, y - th, w - m, y)
-            fill.color = Color.argb(90, 255, 255, 255); c.drawRoundRect(r, th, th, fill)
-            r.right = m + (w - 2 * m) * p
-            fill.color = Style.accent; c.drawRoundRect(r, th, th, fill)
-        } else {
-            r.set(0f, h - th, w, h)
-            fill.color = Color.argb(70, 255, 255, 255); c.drawRect(r, fill)
-            r.right = w * p
-            fill.color = Style.accent; c.drawRect(r, fill)
-        }
+        val m = w * 0.08f; val y = h - m * 0.9f
+        r.set(m, y - th, w - m, y)
+        fill.color = Color.argb(90, 255, 255, 255); c.drawRoundRect(r, th, th, fill)
+        r.right = m + (w - 2 * m) * p
+        fill.color = Style.accent; c.drawRoundRect(r, th, th, fill)
     }
 
     private fun centered(c: Canvas, s0: String, w: Float, h: Float, size: Float) {

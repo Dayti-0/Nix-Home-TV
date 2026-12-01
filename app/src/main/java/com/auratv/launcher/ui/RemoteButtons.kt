@@ -227,7 +227,7 @@ internal class RemoteButtons(
                     add(Action("Autoriser l’accès aux données d’utilisation", "Autorisez NixTV Home, puis revenez ici.") {
                         activity.openSystemSettings(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
                     })
-                    add(Info(HomeRedirect.usageAccessCommand(activity), "Autre méthode (ADB)"))
+                    add(Info("Autre méthode, depuis un ordinateur :\n${HomeRedirect.usageAccessCommand(activity)}", ""))
                 }
                 add(Action("Annuler") { finish() })
             }

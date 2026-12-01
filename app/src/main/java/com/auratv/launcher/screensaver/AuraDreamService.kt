@@ -141,7 +141,7 @@ class AuraDreamService : DreamService() {
                     title.text = item.second?.title ?: ""
                     credit.text = item.second?.credit?.let { if (it.isNotEmpty()) "© $it" else "" } ?: ""
                 }
-                Bg.main.postDelayed(next, ROTATE_MS)
+                Bg.main.postDelayed(next, if (bmp != null) ROTATE_MS else 2_000L)
             }
         }
     }

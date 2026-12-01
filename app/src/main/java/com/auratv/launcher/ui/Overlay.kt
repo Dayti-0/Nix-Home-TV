@@ -2,7 +2,11 @@ package com.auratv.launcher.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Shader
 import android.os.Build
 import android.text.TextUtils
 import android.view.Gravity
@@ -13,6 +17,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.auratv.launcher.util.Dp
 import com.auratv.launcher.util.dp
 import com.auratv.launcher.util.sizeDp
 
@@ -102,6 +107,32 @@ class MenuRow(context: Context) : LinearLayout(context) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
         refreshColors()
         onFocus?.invoke(gainFocus)
+    }
+}
+
+/**
+ * Glass behind full-screen overlays: Home's clock and chips stay visible at the top, then the
+ * theme's opaque panel from [solidDp] down. The gradient is rebuilt only when the theme changes.
+ */
+class PanelBackdrop(c: Context, private val solidDp: Float) : View(c) {
+    private val fade = Paint()
+    private val fill = Paint()
+    private var fadeFor: Int? = null
+
+    override fun onDraw(cv: Canvas) {
+        val t = Style.theme
+        val top = 70f * Dp.density
+        val solid = solidDp * Dp.density
+        val panel = Style.withAlpha(t.panel, 255)
+        if (fadeFor != panel) {
+            fade.shader = LinearGradient(0f, top, 0f, solid, Style.withAlpha(t.panel, 0), panel, Shader.TileMode.CLAMP)
+            fadeFor = panel
+        }
+        cv.drawRect(0f, top, width.toFloat(), solid, fade)
+        fill.color = panel
+        cv.drawRect(0f, solid, width.toFloat(), height.toFloat(), fill)
+        fill.color = Style.withAlpha(t.shade, 90)
+        cv.drawRect(0f, 0f, width.toFloat(), top, fill)
     }
 }
 

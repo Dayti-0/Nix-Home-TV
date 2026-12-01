@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.9 — Finitions et nettoyage (2026-12-01)
+
+Code de version 109. Contrat NixTV inchangé (version 2.1).
+
+- Les cartes NixTV ne sont plus recréées à chaque mise à jour de NixTV : la carte sélectionnée ne rejoue plus son zoom ni son halo.
+- La barre d’avancement reste visible sur la chaîne sélectionnée (elle passait sous le contour).
+- Menu d’une appli : la vignette de l’en-tête n’est plus déformée.
+- Économiseur d’écran : une photo illisible est passée en 2 s au lieu d’une minute d’écran noir.
+- Images NixTV limitées à 4 Mo en mémoire.
+- Outils (`aura-setup`, `tv-cleanup`, contrôles sur émulateur) : ils visent enfin `tv.nixtv.launcher` et `NixTVHome-*.apk` ; l’aide « depuis un ordinateur » pointe vers ce dépôt.
+- Code hérité de GlowHome retiré (mode grille, pages de fonds d’écran et d’import) ; plus d’accès aux photos et vidéos demandé sur Android 13+.
+- Publication : dépendances téléchargées via le miroir Google de Maven Central.
+
 ## 1.0.8 — Mise à jour automatique, halo entier (2026-12-01)
 
 Code de version 108. Contrat NixTV inchangé (version 2.1).

@@ -23,7 +23,7 @@ import sys
 import time
 
 PKG = "tv.nixtv.launcher"
-ACT = PKG + "/.ui.MainActivity"
+ACT = PKG + "/com.auratv.launcher.ui.MainActivity"
 
 
 class Dev:

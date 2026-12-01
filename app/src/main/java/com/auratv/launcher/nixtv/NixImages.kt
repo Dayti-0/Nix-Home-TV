@@ -55,7 +55,7 @@ class NixImages(private val ctx: Context) {
 
     private fun decode(uri: String, w: Int, h: Int, opaque: Boolean): Bitmap? {
         val bytes = when {
-            uri.startsWith("content://") -> ctx.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
+            uri.startsWith("content://") -> ctx.contentResolver.openInputStream(Uri.parse(uri))?.use(::readCapped)
             uri.startsWith("https://") -> download(uri)
             else -> null
         } ?: return null
@@ -77,11 +77,22 @@ class NixImages(private val ctx: Context) {
             c.connectTimeout = 6_000; c.readTimeout = 8_000
             c.instanceFollowRedirects = true
             if (c.responseCode != 200) return null
-            val data = c.inputStream.use { it.readBytes() }
-            if (data.size > 4 * 1024 * 1024) return null
+            val data = c.inputStream.use(::readCapped) ?: return null
             try { f.writeBytes(data) } catch (_: Exception) {}
             data
         } finally { c.disconnect() }
+    }
+
+    /** Le contenu de [input], ou null au-delà de 4 Mo : une image énorme ne fait pas tomber la télé. */
+    private fun readCapped(input: java.io.InputStream): ByteArray? {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) return out.toByteArray()
+            if (out.size() + n > 4 * 1024 * 1024) return null
+            out.write(buf, 0, n)
+        }
     }
 
     companion object {

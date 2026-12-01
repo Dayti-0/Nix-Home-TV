@@ -208,6 +208,24 @@ class HomeScreenshotTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun rebindingNixRowsKeepsTheSameCards() {
+        tvMode()
+        Robolectric.setupContentProvider(FakeNixProvider::class.java, NixTvContract.AUTHORITY)
+        installApp(NixTvContract.PACKAGE, "NixTV")
+        installApp("org.exemple.films", "Films Plus")
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(3000)
+        val before = focused(a) as TileCell
+        assertNotNull(before.media)
+        // Rangées reconstruites (réglage d'apparence, nouvelles données NixTV) : les cartes restent,
+        // la carte sélectionnée ne rejoue ni son zoom ni son halo.
+        a.applyAppearance()
+        settle(600)
+        assertTrue("même carte, pas une nouvelle", before === focused(a))
+        controller.pause().stop().destroy()
+    }
+
     /** La vue et tous ses parents sont opaques, et elle est dans l'écran. */
     private fun assertReallyVisible(a: MainActivity, v: View) {
         var cur: View? = v

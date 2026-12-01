@@ -21,31 +21,23 @@ class Prefs(context: Context) {
     var wallpaperId by str("wp_id", DEFAULT_WALLPAPER)
     var videoPath by str("wp_video", "")
     var rotationMinutes by int("wp_rotate_min", 30)
-    var transitionZoom by bool("wp_transition_zoom", true)
     var lastWallpaperChange by long("wp_last_change", 0L)
     var importedWallpapers by list("wp_imported")
     var dimPercent by int("dim", 20)
 
     // Motion
-    var motionCinematic by bool("motion_cinematic", true)
-    var motionIntensity by int("motion_intensity", 1)
-    var motionSpeed by int("motion_speed", 1)
-    var motion60fps by bool("motion_60fps", false)
-    var parallax by bool("parallax", true)
     var uiAnimSpeed by int("ui_anim", 1)
 
     // Appearance
     var themeId by str("theme", "nixtv")
     var accentColor by int("accent", 0)
     var showKidsChip by bool("kids_chip", false)
-    var showTagline by bool("tagline", true)
     var iconSize by int("icon_size", 1)
     var showLabels by bool("labels", false)
     var kidsScenery by int("kids_scenery", 0) // automatic, day, night
     var showClock by bool("clock", true)
     var clockFormat by int("clock_format", 2) // 0 system, 1 = 12h, 2 = 24h (NixTV Home : 24 h)
     var showDate by bool("date", true)
-    var showBrand by bool("brand", true)
 
     // NixTV
     /** Rangées NixTV (chaînes favorites, Reprendre, matchs) en haut de l'accueil. */
@@ -64,12 +56,6 @@ class Prefs(context: Context) {
     var weatherFetchedAt by long("weather_at", 0L)
 
     // Home & apps
-    var rowPosition by int("row_pos", 1) // 0 centred, 1 lower third
-    /**
-     * GlowHome's app grid is gone: NixTV Home always shows rows. Not stored, so restoring an old
-     * GlowHome backup can no longer switch it back on with no way out.
-     */
-    val homeGrid get() = false
     /** Release launcher artwork caches after leaving Home. */
     var keepTvLight by bool("keep_light", context.resources.getBoolean(com.auratv.launcher.R.bool.def_keep_tv_light))
 
@@ -224,9 +210,6 @@ class Prefs(context: Context) {
         private val TRANSIENT_KEYS = setOf("button_capture_since", "tried_button", "known_apps", "wp_last_change", "redirect_log", "launch_history",
             "update_checked_at", "update_skip")
 
-        val ROTATION_CHOICES = intArrayOf(0, 5, 15, 30, 60)
-        val DIM_CHOICES = intArrayOf(0, 10, 20, 30, 40, 50, 60)
-        val SPEED_FACTORS = floatArrayOf(0.6f, 1.0f, 1.6f)
         /** Multiplier for UI animation durations: Relaxed, Normal, Quick, Off. */
         val UI_ANIM_FACTORS = floatArrayOf(1.4f, 1.0f, 0.65f, 0f)
     }

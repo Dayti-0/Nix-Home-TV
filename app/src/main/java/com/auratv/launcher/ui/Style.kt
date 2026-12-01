@@ -11,12 +11,6 @@ import com.auratv.launcher.util.dp
 
 /** Current visual parameters, derived from preferences. Read by every view. */
 object Style {
-    fun dockBackground(backdrop: Boolean) = android.graphics.drawable.GradientDrawable().apply {
-        setColor(android.graphics.Color.argb(if (backdrop) 30 else 46, 255, 255, 255))
-        cornerRadius = 22f.dp
-        setStroke(1.dp, android.graphics.Color.argb(if (backdrop) 40 else 56, 255, 255, 255))
-    }
-
     var theme: AuraTheme = AuraTheme.NIXTV
     var animFactor = 1f
     /** Accent: the theme's own, or the user's pick from the Appearance swatches. */
@@ -24,12 +18,7 @@ object Style {
     /** Soft halo behind the focused card. */
     var glowColor = 0
 
-    val THIN: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
     val LIGHT: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-    /** Handwritten tagline; Android maps "cursive" to Dancing Script. Falls back to serif italic. */
-    val SCRIPT: Typeface = Typeface.create("cursive", Typeface.NORMAL).let {
-        if (it == Typeface.DEFAULT) Typeface.create(Typeface.SERIF, Typeface.ITALIC) else it
-    }
     val REGULAR: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 

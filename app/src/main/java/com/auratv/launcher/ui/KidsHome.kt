@@ -78,15 +78,6 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         setPadding(TRAY_PAD.dp, (TRAY_PAD - 2).dp, (TRAY_PAD - TileCell.GLOW_PAD).dp, 6.dp)
         verticalExit = { direction, index -> if (direction == View.FOCUS_UP) exit else cellAt(index) }
     }
-    private val grid = HomeGrid(activity).apply {
-        spacing = 18.dp - TileCell.GLOW_PAD.dp
-        rowGap = 18.dp
-        sidePadding = 18.dp
-        topPadding = 18.dp
-        upExit = { exit }
-    }
-    private val useGrid = activity.prefs.homeGrid
-    private val dock = if (useGrid) grid else row
     private var entries: List<AppEntry>? = null
     private var selected = 0
 
@@ -108,15 +99,14 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         }
         val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         column.addView(title, LinearLayout.LayoutParams(-1, -2))
-        dock.clipToOutline = true
-        column.addView(dock, LinearLayout.LayoutParams(-1, LayoutParams.WRAP_CONTENT).apply {
+        row.clipToOutline = true
+        column.addView(row, LinearLayout.LayoutParams(-1, LayoutParams.WRAP_CONTENT).apply {
             leftMargin = activity.safeH - TRAY_PAD.dp
             rightMargin = leftMargin
             topMargin = 14.dp
         })
         addView(column, LayoutParams(-1, LayoutParams.WRAP_CONTENT).apply {
-            topMargin = (resources.displayMetrics.heightPixels *
-                (if (useGrid || activity.prefs.rowPosition != 0) 0.29f else 0.27f)).toInt()
+            topMargin = (resources.displayMetrics.heightPixels * 0.29f).toInt()
             bottomMargin = activity.safeV
         })
         // After the apps: Android's default focus is the first focusable view, and a child's first
@@ -194,7 +184,7 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         val inks = android.content.res.ColorStateList(arrayOf(focusState, intArrayOf()), intArrayOf(NAVY, ink))
         exit.setTextColor(inks)
         exit.compoundDrawablesRelative[0]?.setTintList(inks)
-        dock.background = surface(if (day) 0x4040749a else 0xb528294c.toInt(), 22)
+        row.background = surface(if (day) 0x4040749a else 0xb528294c.toInt(), 22)
         scenery.day = day
     }
 
@@ -204,7 +194,7 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         val GOLD = 0xffffc526.toInt()
     }
 
-    private fun cellAt(index: Int) = if (useGrid) grid.cellAt(index) else row.cellAt(index)
+    private fun cellAt(index: Int) = row.cellAt(index)
 
     fun bind() {
         val allowed = activity.family.allowed
@@ -221,12 +211,11 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         val available = resources.displayMetrics.widthPixels - 2 * activity.safeH
         val w = minOf(Style.favW(size), (available - 3 * gap - glow) / 4).coerceAtLeast(1)
         val h = w * 9 / 16
-        grid.columns = if (next.size in 5..6) 3 else 4
-        val visibleColumns = if (useGrid) minOf(grid.columns, next.size) else next.size
+        val visibleColumns = next.size
         val trayWidth = 2 * TRAY_PAD.dp + visibleColumns * w + (visibleColumns - 1).coerceAtLeast(0) * gap
-        val params = dock.layoutParams as LinearLayout.LayoutParams
+        val params = row.layoutParams as LinearLayout.LayoutParams
         params.width = minOf(trayWidth, available + 2 * TRAY_PAD.dp)
-        dock.layoutParams = params
+        row.layoutParams = params
         val cells = next.mapIndexed { index, app ->
             activity.makeCell(app, w, h, false).apply {
                 tile.focusRingColor = GOLD
@@ -241,10 +230,10 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
             }
         }
         val target = next.indexOfFirst { it.packageName == previous }.coerceAtLeast(0)
-        if (useGrid) grid.setCells(cells) else row.setCells(cells)
+        row.setCells(cells)
         selected = target
         title.text = next.getOrNull(target)?.label ?: "Aucune appli choisie"
-        dock.visibility = if (next.isEmpty()) View.GONE else View.VISIBLE
+        row.visibility = if (next.isEmpty()) View.GONE else View.VISIBLE
         val focusTarget = if (keepExit || next.isEmpty()) exit else cellAt(target)
         if (focusTarget != null && !focusTarget.requestFocus() && hasWindowFocus()) {
             focusTarget.requestFocusFromTouch()

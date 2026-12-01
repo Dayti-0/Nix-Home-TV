@@ -33,8 +33,7 @@ class AppMenuOverlay(
         }
         val tile = TileView(ctx)
         val th = 72.dp; val tw = th * 16 / 9
-        activity.tiles.get(entry, Style.tileW(activity.prefs.iconSize), Style.tileH(activity.prefs.iconSize)) { tile.bitmap = it }
-            ?.let { tile.bitmap = it }
+        activity.tiles.get(entry, tw, th) { tile.bitmap = it }?.let { tile.bitmap = it }
         tile.label = entry.label
         header.addView(tile, LinearLayout.LayoutParams(tw, th))
         header.addView(LinearLayout(ctx).apply {

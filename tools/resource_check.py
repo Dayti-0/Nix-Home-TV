@@ -53,7 +53,7 @@ class Dev:
 
     def start(self, settle):
         self.sh("input keyevent DPAD_DOWN")
-        self.sh(f"am start -n {PKG}/.ui.MainActivity")
+        self.sh(f"am start -n {PKG}/com.auratv.launcher.ui.MainActivity")
         time.sleep(settle)
 
     def wait_boot(self):

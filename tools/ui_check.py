@@ -24,7 +24,7 @@ import xml.etree.ElementTree as ET
 
 PKG = "tv.nixtv.launcher"
 FIX = "com.auratv.testfixture"
-ACT = PKG + "/.ui.MainActivity"
+ACT = PKG + "/com.auratv.launcher.ui.MainActivity"
 SIDEBAR = ["Appearance", "Apps", "Layout", "System", "Kids Mode", "Remote Buttons", "About"]
 THEMES = ["Midnight", "Minimal Dark", "Soft Glass", "Cinematic", "Warm Ambient"]
 LONG_NAME = "Aurora Streaming Service with an Extremely Long Name"
@@ -229,7 +229,7 @@ def seed(d, fav_count=13, history=""):
         ("string", "launch_history", history), ("int", "ui_anim", "1"),
         ("string", "theme", "midnight"), ("int", "accent", "0"), ("boolean", "clock", "true"),
         ("int", "clock_format", "0"), ("int", "icon_size", "1"), ("boolean", "apps_row", "false"),
-        ("int", "wp_rotate_min", "0"), ("boolean", "home_grid", "false"),
+        ("int", "wp_rotate_min", "0"),
         ("boolean", "home_prompt_answered", "true"),
     ]:
         xml = set_pref(xml, kind, name, val)
@@ -411,11 +411,10 @@ def allapps_checks(R):
 
 
 def kids_checks(R):
-    """Verify banner proportions and packing as a small Kids Home collection grows."""
+    """Verify banner proportions as a small Kids Home collection grows (one row of apps)."""
     d = R.d
     seed(d)
     d.stop()
-    d.write_prefs(set_pref(d.prefs(), "boolean", "home_grid", "true"))
     # Preserve the emulator's family settings inside the app's own sandbox for this check.
     family = "shared_prefs/family.xml"
     backup = "cache/ui_check_family.xml"
@@ -426,7 +425,7 @@ def kids_checks(R):
     verifier = salt.hex() + "." + hashlib.pbkdf2_hmac("sha1", b"1234", salt, 60000, 32).hex()
     sizes = []
     try:
-        for total, expected_rows in [(3, [3]), (4, [4]), (5, [3, 2]), (6, [3, 3])]:
+        for total, expected_rows in [(3, [3]), (4, [4])]:
             d.stop()
             prefs = ET.Element("map")
             ET.SubElement(prefs, "boolean", name="active", value="true")
@@ -445,7 +444,7 @@ def kids_checks(R):
             sizes.append({(r - l, b - t) for l, t, r, b in boxes})
         # TileCell adds 22 dp to each dimension for the focus glow around the banner.
         pad = d.dp(22)
-        R.check("K7", "three through six apps retain the same 16:9 banners",
+        R.check("K7", "three and four apps keep the same 16:9 banners",
                 all(size == sizes[0] for size in sizes) and len(sizes[0]) == 1 and
                 all(abs((w - pad) * 9 / 16 - (h - pad)) <= 1 for w, h in sizes[0]), str(sizes))
     finally:
@@ -454,67 +453,6 @@ def kids_checks(R):
             d.sh(f"run-as {PKG} mv {backup} {family}")
         else:
             d.sh(f"run-as {PKG} rm -f {family}")
-
-
-def grid_checks(R):
-    """Home's 4-column app grid: every app reachable with the remote, focus always fully visible."""
-    d = R.d
-    print("== Home grid")
-    seed(d, fav_count=6)
-    d.stop()
-    d.write_prefs(set_pref(d.prefs(), "boolean", "home_grid", "true"))
-    d.start()
-    d.key("BACK")
-    first, fb = d.focus()
-    R.check("G1", "grid: initial focus on the top-left card", fb is not None and fb[0] < d.dp(80), f"{first!r} {fb}")
-    d.key("DPAD_RIGHT", "DPAD_RIGHT", "DPAD_RIGHT", wait=0.45)
-    g4, b4 = d.focus()
-    d.key("DPAD_RIGHT", wait=0.6)
-    g5, b5 = d.focus()
-    R.check("G2", "grid: RIGHT x3 reaches the 4th column, RIGHT again stays",
-            b4 is not None and fb is not None and b4[1] == fb[1] and b4[0] > d.w // 2 and g5 == g4, f"{g4!r} {b4} then {g5!r}")
-    d.burst("DPAD_LEFT", 4)
-    time.sleep(0.6)
-    d.key("DPAD_DOWN", wait=0.7)
-    g, b = d.focus()
-    R.check("G3", "grid: DOWN goes to the card below", b is not None and fb is not None and abs(b[0] - fb[0]) < d.dp(10) and b[1] > fb[1],
-            f"{g!r} {b}")
-    root = d.tree()
-    hero = [n.get("text") for n in root.iter("node") if n.get("text") == g and b is not None and bounds(n)[3] <= b[1]] if root is not None else []
-    R.check("G4", "grid: the title above shows the focused app's name", bool(hero), f"focus={g!r}")
-    # Walk every row (DOWN), and every column in it, collecting names; each focused card must be on screen.
-    d.key("BACK", wait=1.0)  # Back on Home returns to the first card (UP would leave the grid for the chips)
-    # Count grid positions (row, x), not names: two apps may share a name (e.g. debug/preview builds).
-    seen, offscreen, prev_row = set(), [], None
-    for r in range(40):
-        row_names = []
-        for c in range(4):
-            g, b = d.focus()
-            if g:
-                seen.add((r, b[0] if b else c)); row_names.append(g)
-            if b is not None and (b[3] > d.h or b[1] < 0):
-                offscreen.append((g, b))
-            if c < 3:
-                d.key("DPAD_RIGHT", wait=0.35)
-        d.burst("DPAD_LEFT", 4)
-        time.sleep(0.4)
-        if row_names == prev_row:
-            seen = {p for p in seen if p[0] != r}  # DOWN didn't move: this "row" is the previous one again
-            break
-        prev_row = row_names
-        d.key("DPAD_DOWN", wait=0.6)
-    d.shot("grid_bottom")
-    # Compare with All Apps' own count (the leftmost chip).
-    d.burst("DPAD_UP", 40)
-    time.sleep(1)
-    d.key("DPAD_UP", wait=0.5)
-    d.burst("DPAD_LEFT", 3)
-    time.sleep(0.4)
-    d.key("DPAD_CENTER", wait=1.5)
-    count = next((int(x) for x in d.texts() if x.isdigit()), 0)
-    d.key("BACK", wait=1.0)
-    R.check("G5", "grid: every app is reachable with the remote", count > 0 and len(seen) == count, f"walked {len(seen)} / All Apps {count}")
-    R.check("G6", "grid: the focused card is always fully on screen", not offscreen, f"{offscreen[:3]}")
 
 
 def open_settings(d):
@@ -755,7 +693,7 @@ def main():
     ap.add_argument("--apk")
     ap.add_argument("--fixture")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--only", default="grid,home,allapps,settings,animoff,lifecycle,kids")
+    ap.add_argument("--only", default="home,allapps,settings,animoff,lifecycle,kids")
     ap.add_argument("--display", help="emulate a display, e.g. 3840x2160@640 (reset afterwards)")
     a = ap.parse_args()
     if not re.fullmatch(r"emulator-\d+", a.serial):
@@ -789,7 +727,7 @@ def main():
             d.sh(f"cmd package set-home-activity {other}")
             restore_home = home[-1] if home[-1].startswith(PKG) else None
     R = Run(d)
-    groups = {"grid": grid_checks, "home": home_checks, "allapps": allapps_checks, "settings": settings_checks, "animoff": anim_off_checks,
+    groups = {"home": home_checks, "allapps": allapps_checks, "settings": settings_checks, "animoff": anim_off_checks,
               "lifecycle": lifecycle_checks, "kids": kids_checks}
     for g in a.only.split(","):
         try:

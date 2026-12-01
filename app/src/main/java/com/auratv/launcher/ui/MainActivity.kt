@@ -6,7 +6,6 @@ import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -39,7 +38,6 @@ import com.auratv.launcher.util.Bg
 import com.auratv.launcher.util.dp
 import com.auratv.launcher.util.sizeDp
 import com.auratv.launcher.wallpaper.WallpaperCatalog
-import com.auratv.launcher.wallpaper.DecodeSize
 import com.auratv.launcher.wallpaper.WallpaperController
 import com.auratv.launcher.wallpaper.WallpaperView
 import com.auratv.launcher.settings.BackupFiles
@@ -78,12 +76,9 @@ class MainActivity : Activity() {
     private lateinit var chipKids: ChipButton
     private lateinit var heroTitle: TextView
     private lateinit var hint: TextView
-    private lateinit var dock: FrameLayout
     private val glowColors = HashMap<String, Int>()
     private lateinit var column: LinearLayout
     private lateinit var favRow: HomeRow
-    private lateinit var grid: HomeGrid
-    private var lastGridIndex = 0
     private lateinit var appsHeader: TextView
     private lateinit var appsRow: HomeRow
     private lateinit var recentsHeader: TextView
@@ -413,6 +408,7 @@ class MainActivity : Activity() {
         // Bg.main outlives the activity: a pending hourly tick would keep this instance alive after recreate().
         Bg.main.removeCallbacks(keepLight)
         Bg.main.removeCallbacks(homePrompt)
+        Bg.main.removeCallbacks(backdropRunnable)
         super.onDestroy()
     }
 
@@ -470,7 +466,6 @@ class MainActivity : Activity() {
 
     /** Première appli de la rangée « Applications », rangée amenée sous le bandeau. */
     fun focusApps() {
-        if (prefs.homeGrid) { focusFavorites(); return }
         val first = favRow.cellAt(0) ?: run { focusTop(); return }
         favRow.scrollToIndex(0, false)
         if (!first.requestFocus()) return
@@ -486,17 +481,10 @@ class MainActivity : Activity() {
      */
     fun focusHome() {
         val key = prefs.lastLaunchedKey
-        if (key.isNotEmpty()) {
-            if (prefs.homeGrid) {
-                val i = (0 until grid.cellCount).firstOrNull { grid.cellAt(it)?.entry?.key == key }
-                if (i != null) { grid.cellAt(i)?.requestFocus(); lastGridIndex = i; return }
-            } else {
-                for (row in allRows()) {
-                    if (row.visibility != View.VISIBLE) continue
-                    val c = (0 until row.cellCount).mapNotNull { row.cellAt(it) }.firstOrNull { cellKey(it) == key }
-                    if (c != null) { c.requestFocus(); return }
-                }
-            }
+        if (key.isNotEmpty()) for (row in allRows()) {
+            if (row.visibility != View.VISIBLE) continue
+            val c = (0 until row.cellCount).mapNotNull { row.cellAt(it) }.firstOrNull { cellKey(it) == key }
+            if (c != null) { c.requestFocus(); return }
         }
         focusTop()
     }
@@ -504,7 +492,7 @@ class MainActivity : Activity() {
     /** Première rangée visible (les chaînes NixTV quand il y en a), sinon les favoris. */
     fun focusTop(keepIndex: Boolean = false) {
         val top = visibleRows().firstOrNull()
-        if (prefs.homeGrid || top == null || top === favRow) { focusFavorites(keepIndex); return }
+        if (top == null || top === favRow) { focusFavorites(keepIndex); return }
         val idx = if (keepIndex) top.indexOf(currentFocus ?: top).coerceAtLeast(0) else 0
         top.cellAt(idx)?.requestFocus()
         if (!keepIndex) top.scrollToIndex(0, true)
@@ -522,11 +510,11 @@ class MainActivity : Activity() {
             if (prefs.videoWarningShown || overlays.isNotEmpty()) return
             prefs.videoWarningShown = true
             openOverlay(ConfirmOverlay(this@MainActivity, "Le fond vidéo saccade",
-                "Cet appareil a perdu $dropPercent % des images de la vidéo. Le mode images cinématiques est tout aussi vivant et garde une navigation fluide.",
-                listOf("Passer aux images cinématiques" to {
-                    prefs.wallpaperType = Prefs.TYPE_IMAGE
-                    prefs.motionCinematic = true
+                "Cet appareil a perdu $dropPercent % des images de la vidéo. Un fond uni garde une navigation fluide.",
+                listOf("Passer au fond uni" to {
+                    prefs.wallpaperType = Prefs.TYPE_SOLID
                     wallpaper.refresh()
+                    applyAppearance()
                 }, "Garder la vidéo" to {})))
         }
 
@@ -653,7 +641,7 @@ class MainActivity : Activity() {
             rightMargin = safeH; topMargin = safeV + 8.dp
         })
 
-        // ---- focused app's name, the favourites dock, and the rows that peek in below ----
+        // ---- the focused card's name, then the rows (NixTV, Applications, Recently used, Apps) ----
         // Hauteur libre : toutes les rangées sont mesurées, même celles sous le bas de l'écran
         // (la colonne glisse vers le haut ; sinon les dernières recevaient une hauteur nulle).
         column = object : LinearLayout(this) {
@@ -707,30 +695,10 @@ class MainActivity : Activity() {
         liveHeader = rowHeader("En direct"); liveRow = nixRow()
         favHeader = rowHeader("Applications")
         favRow = HomeRow(this).apply {
-            // Each card reserves its focus-glow margin (TileCell.GLOW_PAD) below the art, so the
-            // bottom padding is smaller than the top: the cards sit visually centred in the dock.
-            setPadding(18.dp, 12.dp, 18.dp, 6.dp)
+            setPadding(safeH, 12.dp, safeH, 6.dp)
             spacing = 18.dp
             verticalExit = { dir, idx -> rowExit(this, dir, idx) }
             onCellFocused = { idx -> onRowCellFocused(this, idx) }
-        }
-        grid = HomeGrid(this).apply {
-            columns = 4
-            spacing = 18.dp - TileCell.GLOW_PAD.dp
-            rowGap = 18.dp
-            sidePadding = 18.dp
-            topPadding = 18.dp
-            upExit = { x -> nearestChip(x) }
-            onCellFocused = { cell, i -> lastGridIndex = i; updateHero(cell) }
-        }
-        dock = FrameLayout(this).apply {
-            clipChildren = true
-            clipToOutline = true
-            outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(v: View, o: android.graphics.Outline) = o.setRoundRect(0, 0, v.width, v.height, 22f.dp)
-            }
-            addView(favRow, FrameLayout.LayoutParams(match(), wrap()))
-            addView(grid, FrameLayout.LayoutParams(match(), match()))
         }
         recentsHeader = rowHeader("Utilisées récemment")
         recentsRow = HomeRow(this).apply {
@@ -752,9 +720,7 @@ class MainActivity : Activity() {
             h.visibility = View.GONE; r.visibility = View.GONE
         }
         column.addView(favHeader, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 12.dp })
-        column.addView(dock, LinearLayout.LayoutParams(match(), wrap()).apply {
-            leftMargin = safeH - 18.dp; rightMargin = safeH - 18.dp
-        })
+        column.addView(favRow, LinearLayout.LayoutParams(match(), wrap()))
         column.addView(recentsHeader, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 22.dp })
         column.addView(recentsRow, LinearLayout.LayoutParams(match(), wrap()))
         column.addView(appsHeader, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 12.dp })
@@ -763,17 +729,10 @@ class MainActivity : Activity() {
         return root
     }
 
-    /**
-     * The focused app's name and the favourites dock sit a little above the middle ("Centred") or
-     * lower ("Lower"); Recently Used and Apps rows follow underneath and peek in at the bottom.
-     */
+    /** The rows start at mid-screen, under the big title; [ensureRowVisible] slides them up. */
     private fun positionColumn() {
         val lp = column.layoutParams as FrameLayout.LayoutParams
-        val screenH = resources.displayMetrics.heightPixels
-        val dlp = dock.layoutParams as LinearLayout.LayoutParams
-        val dockH = if (prefs.homeGrid) screenH - (safeV + 96.dp) - 44.dp - dlp.topMargin - 20.dp else ViewGroup.LayoutParams.WRAP_CONTENT
-        if (dlp.height != dockH) { dlp.height = dockH; dock.layoutParams = dlp }
-        val top = if (prefs.homeGrid) safeV + 96.dp else (screenH * 0.50f).toInt()
+        val top = (resources.displayMetrics.heightPixels * 0.50f).toInt()
         if (lp.topMargin == top && lp.gravity == Gravity.TOP) return
         lp.gravity = Gravity.TOP; lp.topMargin = top; lp.bottomMargin = 0
         column.layoutParams = lp
@@ -787,7 +746,7 @@ class MainActivity : Activity() {
         setPadding(safeH, 0, safeH, 0)
     }
 
-    /** The big title above the dock: the focused card's full name (never cut, whatever the card shows). */
+    /** The big title above the rows: the focused card's full name (never cut, whatever the card shows). */
     private fun updateHero(cell: TileCell?) {
         cell ?: return
         val item = cell.media
@@ -821,7 +780,7 @@ class MainActivity : Activity() {
     }
 
     private fun canPreview(item: com.auratv.launcher.nixtv.NixItem?) = item != null && item.isChannel &&
-        item.preview.isNotEmpty() && prefs.nixPreview && prefs.heroBackdrop && !prefs.homeGrid &&
+        item.preview.isNotEmpty() && prefs.nixPreview && prefs.heroBackdrop &&
         homeVisible && overlays.isEmpty() && kidsHome == null && !family.active
 
     /**
@@ -882,7 +841,7 @@ class MainActivity : Activity() {
     }
 
     private fun applyBackdrop(cell: TileCell) {
-        if (!prefs.heroBackdrop || prefs.homeGrid) { heroBackdrop.show(null, 0); return }
+        if (!prefs.heroBackdrop) { heroBackdrop.show(null, 0); return }
         val item = cell.media
         val key = item?.let { "nix:${it.key}:${it.backdrop.ifEmpty { it.image }}" } ?: "app:${cellKey(cell)}"
         if (key == backdropKey) return
@@ -928,13 +887,13 @@ class MainActivity : Activity() {
     /** (Re)construit les rangées NixTV ; les cartes déjà là sont réutilisées (pas de clignotement). */
     private fun bindNixRows() {
         if (kidsHome != null) return
-        val show = prefs.nixRows && !prefs.homeGrid
+        val show = prefs.nixRows
         val focusedKey = ((currentFocus ?: window.decorView.findFocus()) as? TileCell)?.let { cellKey(it) }
         val hadNix = channelsRow.cellCount + liveRow.cellCount + resumeRow.cellCount > 0
         val used = HashSet<String>()
         fun fill(header: TextView, row: HomeRow, items: List<com.auratv.launcher.nixtv.NixItem>, w: Int, h: Int) {
             val list = if (show) items else emptyList()
-            row.setCells(list.map { nixCell(it, w, h).also { c -> used += cellKey(c) } })
+            row.setCells(list.map { used += nixCellKey(it, w); nixCell(it, w, h) })
             val vis = if (list.isEmpty()) View.GONE else View.VISIBLE
             header.visibility = vis; row.visibility = vis
         }
@@ -944,7 +903,6 @@ class MainActivity : Activity() {
         fill(resumeHeader, resumeRow, nix.resume, 104.dp, 156.dp)
         nixCells.keys.retainAll(used)
         val hasNix = used.isNotEmpty()
-        favHeader.visibility = if (prefs.homeGrid) View.GONE else View.VISIBLE
         if (overlays.isNotEmpty()) return
         if (focusedKey != null && focusedKey.startsWith("nix:")) {
             val again = visibleRows().flatMap { r -> (0 until r.cellCount).mapNotNull { r.cellAt(it) } }.firstOrNull { cellKey(it) == focusedKey }
@@ -956,8 +914,10 @@ class MainActivity : Activity() {
         } else (currentFocus as? TileCell)?.let { rowOf(it)?.let { r -> ensureRowVisible(r) } }
     }
 
+    private fun nixCellKey(item: com.auratv.launcher.nixtv.NixItem, w: Int) = "${item.key}@$w"
+
     private fun nixCell(item: com.auratv.launcher.nixtv.NixItem, w: Int, h: Int): TileCell {
-        val k = "${item.key}@$w"
+        val k = nixCellKey(item, w)
         val c = nixCells[k] ?: TileCell(this, null, TileView.KIND_APP).also { cell ->
             cell.bindSize(w, h, showLabel = item.isChannel)
             cell.setOnClickListener { cell.media?.let { openNix(it) } }
@@ -1065,14 +1025,10 @@ class MainActivity : Activity() {
         weatherText.setTextColor(Style.withAlpha(t.text, 215))
         heroProgress.invalidate()
         heroBackdrop.onThemeChanged()
-        heroBackdrop.visibility = if (prefs.heroBackdrop && !prefs.homeGrid) View.VISIBLE else View.GONE
+        heroBackdrop.visibility = if (prefs.heroBackdrop) View.VISIBLE else View.GONE
         hint.setTextColor(Style.withAlpha(t.text, 205))
         chipKids.visibility = if (prefs.showKidsChip) View.VISIBLE else View.GONE
         listOf(chipApps, chipWifi, chipKids, chipSettings).forEach { it.invalidate() }
-        // Rangées : la bande vitrée n'existe plus qu'en grille ; sinon toutes les rangées se ressemblent.
-        dock.background = if (prefs.homeGrid) Style.dockBackground(backdrop) else null
-        // Sans bande vitrée, rien à découper : le halo de la carte sélectionnée reste entier.
-        dock.clipChildren = prefs.homeGrid; dock.clipToOutline = prefs.homeGrid
         appsHeader.setTextColor(Style.withAlpha(t.text, 205))
         for (h in listOf(favHeader, channelsHeader, resumeHeader, liveHeader)) h.setTextColor(Style.withAlpha(t.text, 205))
         recentsHeader.setTextColor(Style.withAlpha(t.text, 205))
@@ -1121,13 +1077,7 @@ class MainActivity : Activity() {
         val h = Style.favH(prefs.iconSize)
         val rw = Style.recentW(prefs.iconSize)
         val rh = Style.recentH(prefs.iconSize)
-        // Grid cards fill the dock's width in 4 columns (16:9, like the banners).
-        val dockInner = resources.displayMetrics.widthPixels - 2 * (safeH - 18.dp) - 2 * 18.dp
-        // Each card's view also spans its glow margin (TileCell.GLOW_PAD) to the right, so the grid's
-        // spacing is reduced by it: the visible gap stays 18 dp and four cards fit exactly.
-        val gw = (dockInner - 3 * 18.dp - TileCell.GLOW_PAD.dp) / 4
-        val gh = gw * 9 / 16
-        val sizeKey = "$w:$h:$gw:${prefs.showLabels}:${prefs.homeGrid}"
+        val sizeKey = "$w:$h:${prefs.showLabels}"
         if (sizeKey != cellSizeKey) {
             cellCache.clear(); allAppsCell = null; favAllAppsCell = null; addCell = null; cellSizeKey = sizeKey
         }
@@ -1142,8 +1092,7 @@ class MainActivity : Activity() {
                 return existing
             }
             val c = if (prefix == "R:") makeCell(e, rw, rh, true, innerLabel = true)
-                else if (prefs.homeGrid && (inFav || prefix == "G:")) makeCell(e, gw, gh, false) // name = big title
-                else if (inFav) makeCell(e, w, h, false) // the name is the big title above the dock
+                else if (inFav) makeCell(e, w, h, false) // the name is the big title above the rows
                 else makeCell(e, rw, rh, true, innerLabel = true)
             c.setOnClickListener { if (moveKey != null) endMove() else launch(e, c.tile) }
             c.setOnLongClickListener { if (moveKey == null) openAppMenu(e, inFav); true }
@@ -1152,79 +1101,60 @@ class MainActivity : Activity() {
             return c
         }
 
-        if (prefs.homeGrid) {
-            // Every app on Home: favourites first (in your order), then the rest.
+        val favCells = favEntries.map { cellFor(it, true) }.toMutableList()
+        val add = addCell ?: TileCell(this, null, TileView.KIND_ADD).also { c ->
+            c.bindSize(w, h, false)
+            c.setOnClickListener { withSettingsAccess { openOverlay(AllAppsOverlay(this, pickFavorites = true)) } }
+            addCell = c
+        }
+        (add.parent as? ViewGroup)?.removeView(add)
+        favCells.add(add)
+
+        // Second row: recently used apps, ending with an "Toutes les applis" card. With no recently used apps
+        // there is no near-empty second row: All Apps ends the favourites row instead.
+        val maxRecents = 7
+        val recents = if (prefs.showRecentsRow) recentEntries.filter { it.key !in hidden }.take(maxRecents) else emptyList()
+        val allCell = allAppsCell ?: TileCell(this, null, TileView.KIND_ALL_APPS).also { c ->
+            c.bindSize(rw, rh, true, innerLabel = true)
+            c.setOnClickListener { openAllApps() }
+            allAppsCell = c
+        }
+        val favAll = favAllAppsCell ?: TileCell(this, null, TileView.KIND_ALL_APPS).also { c ->
+            c.bindSize(w, h, false)
+            c.setOnClickListener { openAllApps() }
+            favAllAppsCell = c
+        }
+        (allCell.parent as? ViewGroup)?.removeView(allCell)
+        (favAll.parent as? ViewGroup)?.removeView(favAll)
+        if (recents.isEmpty()) {
+            favCells.add(favAll)
+            recentsRow.setCells(emptyList())
+            recentsHeader.visibility = View.GONE
+            recentsRow.visibility = View.GONE
+        } else {
+            recentsRow.setCells(recents.map { cellFor(it, false, "R:") } + allCell)
+            recentsHeader.visibility = View.VISIBLE
+            recentsRow.visibility = View.VISIBLE
+        }
+        favRow.setCells(favCells)
+
+        if (prefs.showAppsRow) {
             val favKeys = favEntries.map { it.key }.toHashSet()
             val others = AppOrdering.sortForAllApps(
                 AppOrdering.visible(all, hidden, prefs.showSystemApps).filter { it.key !in favKeys }, prefs.allAppsSort)
-            favRow.setCells(emptyList())
-            grid.setCells(favEntries.map { cellFor(it, true) } + others.map { cellFor(it, false, "G:") })
-            favRow.visibility = View.GONE
-            grid.visibility = View.VISIBLE
-            listOf(recentsHeader, recentsRow, appsHeader, appsRow).forEach { it.visibility = View.GONE }
-            recentsRow.setCells(emptyList()); appsRow.setCells(emptyList())
+            appsRow.setCells(others.map { cellFor(it, false) })
+            appsHeader.visibility = if (others.isEmpty()) View.GONE else View.VISIBLE
+            appsRow.visibility = if (others.isEmpty()) View.GONE else View.VISIBLE
         } else {
-            grid.setCells(emptyList())
-            grid.visibility = View.GONE
-            favRow.visibility = View.VISIBLE
-            val favCells = favEntries.map { cellFor(it, true) }.toMutableList()
-            val add = addCell ?: TileCell(this, null, TileView.KIND_ADD).also { c ->
-                c.bindSize(w, h, false)
-                c.setOnClickListener { withSettingsAccess { openOverlay(AllAppsOverlay(this, pickFavorites = true)) } }
-                addCell = c
-            }
-            (add.parent as? ViewGroup)?.removeView(add)
-            favCells.add(add)
-
-            // Second row: recently used apps, ending with an "Toutes les applis" card. With no recently used apps
-            // there is no near-empty second row: All Apps ends the favourites row instead.
-            val maxRecents = 7
-            val recents = if (prefs.showRecentsRow) recentEntries.filter { it.key !in hidden }.take(maxRecents) else emptyList()
-            val allCell = allAppsCell ?: TileCell(this, null, TileView.KIND_ALL_APPS).also { c ->
-                c.bindSize(rw, rh, true, innerLabel = true)
-                c.setOnClickListener { openAllApps() }
-                allAppsCell = c
-            }
-            val favAll = favAllAppsCell ?: TileCell(this, null, TileView.KIND_ALL_APPS).also { c ->
-                c.bindSize(w, h, false)
-                c.setOnClickListener { openAllApps() }
-                favAllAppsCell = c
-            }
-            (allCell.parent as? ViewGroup)?.removeView(allCell)
-            (favAll.parent as? ViewGroup)?.removeView(favAll)
-            if (recents.isEmpty()) {
-                favCells.add(favAll)
-                recentsRow.setCells(emptyList())
-                recentsHeader.visibility = View.GONE
-                recentsRow.visibility = View.GONE
-            } else {
-                recentsRow.setCells(recents.map { cellFor(it, false, "R:") } + allCell)
-                recentsHeader.visibility = View.VISIBLE
-                recentsRow.visibility = View.VISIBLE
-            }
-            favRow.setCells(favCells)
-
-            if (prefs.showAppsRow) {
-                val favKeys = favEntries.map { it.key }.toHashSet()
-                val others = AppOrdering.sortForAllApps(
-                    AppOrdering.visible(all, hidden, prefs.showSystemApps).filter { it.key !in favKeys }, prefs.allAppsSort)
-                appsRow.setCells(others.map { cellFor(it, false) })
-                appsHeader.visibility = if (others.isEmpty()) View.GONE else View.VISIBLE
-                appsRow.visibility = if (others.isEmpty()) View.GONE else View.VISIBLE
-            } else {
-                appsRow.setCells(emptyList())
-                appsHeader.visibility = View.GONE
-                appsRow.visibility = View.GONE
-            }
+            appsRow.setCells(emptyList())
+            appsHeader.visibility = View.GONE
+            appsRow.visibility = View.GONE
         }
         positionColumn()
         cellCache.keys.retainAll(used)
 
         // Restore focus to the same app if it is still there.
-        if (overlays.isEmpty() && focusedKey != null && prefs.homeGrid) {
-            val target = (0 until grid.cellCount).mapNotNull { grid.cellAt(it) }.firstOrNull { cellKey(it) == focusedKey }
-            (target ?: grid.cellAt(0))?.requestFocus()
-        } else if (overlays.isEmpty() && focusedKey != null) {
+        if (overlays.isEmpty() && focusedKey != null) {
             val row = focusedRow?.takeIf { it.visibility == View.VISIBLE } ?: favRow
             val target = (0 until row.cellCount).mapNotNull { row.cellAt(it) }
                 .firstOrNull { cellKey(it) == focusedKey }
@@ -1246,7 +1176,7 @@ class MainActivity : Activity() {
 
     private fun rowOf(v: View?): HomeRow? = allRows().firstOrNull { v != null && v.parent === it.strip }
 
-    /** Le titre au-dessus d'une rangée (ou le dock lui-même pour les applis favorites). */
+    /** Le titre au-dessus d'une rangée. */
     private fun rowTop(row: HomeRow): View = when (row) {
         channelsRow -> channelsHeader; liveRow -> liveHeader; resumeRow -> resumeHeader
         favRow -> favHeader; recentsRow -> recentsHeader; else -> appsHeader
@@ -1294,7 +1224,7 @@ class MainActivity : Activity() {
             return
         }
         val first = visibleRows().firstOrNull() ?: return
-        fun anchorOf(r: HomeRow): View = rowTop(r).takeIf { it.visibility == View.VISIBLE } ?: if (r === favRow) dock else r
+        fun anchorOf(r: HomeRow): View = rowTop(r).takeIf { it.visibility == View.VISIBLE } ?: r
         val anchor = anchorOf(row)
         val firstAnchor = anchorOf(first)
         val target = (firstAnchor.top - anchor.top).toFloat().coerceAtMost(0f)
@@ -1317,12 +1247,6 @@ class MainActivity : Activity() {
     private var lastFavIndex = 0
 
     fun focusFavorites(keepIndex: Boolean = false) {
-        if (prefs.homeGrid) {
-            val i = if (keepIndex) lastGridIndex.coerceIn(0, (grid.cellCount - 1).coerceAtLeast(0)) else 0
-            grid.cellAt(i)?.requestFocus()
-            if (!keepIndex) grid.scrollToRow(0, true)
-            return
-        }
         val idx = if (keepIndex) lastFavIndex.coerceIn(0, (favRow.cellCount - 1).coerceAtLeast(0)) else 0
         val c = favRow.cellAt(idx) ?: return
         c.requestFocus()
@@ -1331,7 +1255,7 @@ class MainActivity : Activity() {
 
     fun showInfo(e: AppEntry?, inFav: Boolean) {
         if (e == null) return
-        if (inFav && !prefs.homeGrid) lastFavIndex = favRow.indexOf(currentFocus ?: return).coerceAtLeast(0)
+        if (inFav) lastFavIndex = favRow.indexOf(currentFocus ?: return).coerceAtLeast(0)
         if (moveKey != null) {
             hint.text = "Déplacement de ${e.label}   ·   ◀ ▶ pour déplacer, OK pour terminer"
             hint.visibility = View.VISIBLE
@@ -1438,7 +1362,7 @@ class MainActivity : Activity() {
         val idx = favEntries.indexOfFirst { it.key == e.key }
         if (idx < 0) return
         moveKey = e.key
-        val cell = (if (prefs.homeGrid) grid.cellAt(idx) else favRow.cellAt(idx)) ?: return
+        val cell = favRow.cellAt(idx) ?: return
         cell.requestFocus()
         cell.tile.moving = true
         showInfo(e, true)
@@ -1449,16 +1373,11 @@ class MainActivity : Activity() {
         val from = favEntries.indexOfFirst { it.key == key }
         val to = from + d
         if (from < 0 || to < 0 || to >= favEntries.size) {
-            (if (prefs.homeGrid) grid.cellAt(from) else favRow.cellAt(from))?.bump(d)
+            favRow.cellAt(from)?.bump(d)
             return
         }
         prefs.favorites = AppOrdering.move(favEntries.map { it.key }, from, to)
         favEntries = AppOrdering.move(favEntries.map { it.key }, from, to).map { k -> favEntries.first { it.key == k } }
-        if (prefs.homeGrid) {
-            bindRows() // the moved card is the same view and keeps focus
-            lastGridIndex = to
-            return
-        }
         // Move the *neighbour* rather than the focused cell so focus never detaches.
         val strip = favRow.strip
         val neighbour = strip.getChildAt(to)
@@ -1705,53 +1624,12 @@ class MainActivity : Activity() {
         }
     }
 
-    fun loadFileThumb(f: File, cb: (Bitmap?) -> Unit) {
-        val key = "f:" + f.path
-        thumbs.get(key)?.let { cb(it); return }
-        Bg.decode.execute {
-            val b = try {
-                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(f.path, o)
-                o.inSampleSize = WallpaperCatalog.sampleSize(o.outWidth, o.outHeight, 192, 108)
-                o.inJustDecodeBounds = false
-                BitmapFactory.decodeFile(f.path, o)?.let { WallpaperCatalog.coverScale(it, 192, 108) }
-            } catch (_: Throwable) { null }
-            Bg.main.post { b?.let { thumbs.put(key, it) }; cb(b) }
-        }
-    }
-
-    fun importWallpaper(f: File, done: () -> Unit) {
-        toast("Import de ${f.name}…")
-        val dm = resources.displayMetrics
-        Bg.decode.execute {
-            val (iw, ih) = DecodeSize.forScreen(maxOf(dm.widthPixels, dm.heightPixels), minOf(dm.widthPixels, dm.heightPixels))
-            val id = try { wallpaper.catalog.import(f, iw, ih) } catch (t: Throwable) { null }
-            Bg.main.post {
-                if (id == null) { toast("Impossible de lire ${f.name}"); return@post }
-                if (id !in prefs.importedWallpapers) prefs.importedWallpapers = prefs.importedWallpapers + id
-                wallpaper.select(id)
-                toast("Fond d’écran importé")
-                done()
-            }
-        }
-    }
-
-    fun removeImported(id: String) {
-        prefs.importedWallpapers = prefs.importedWallpapers - id
-        wallpaper.catalog.deleteImported(id)
-        thumbs.remove(id)
-        if (prefs.wallpaperId == id) wallpaper.select(Prefs.DEFAULT_WALLPAPER)
-    }
-
     // =====================================================================
     // Permissions, backup
     // =====================================================================
 
-    private fun storagePermissions(): Array<String> = when {
-        Build.VERSION.SDK_INT >= 33 -> arrayOf("android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO")
-        Build.VERSION.SDK_INT <= 28 -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-    }
+    /** Only the settings backup in /sdcard/AuraTV needs storage access, on Android 9 and older. */
+    private fun storagePermissions() = arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
 
     private fun hasStorage(): Boolean = Build.VERSION.SDK_INT < 23 ||
         storagePermissions().all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
@@ -1768,7 +1646,7 @@ class MainActivity : Activity() {
         val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
         val p = pendingPermission
         pendingPermission = null
-        if (ok) p?.invoke() else toast("L’accès au stockage est nécessaire pour lire vos images et vidéos")
+        if (ok) p?.invoke() else toast("L’accès au stockage est nécessaire pour la sauvegarde")
     }
 
     fun backupFile(): File {

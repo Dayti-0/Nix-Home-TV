@@ -1,10 +1,5 @@
 package com.auratv.launcher.ui
 
-import android.content.Context
-import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.Shader
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -13,7 +8,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.auratv.launcher.apps.AppEntry
 import com.auratv.launcher.apps.AppOrdering
-import com.auratv.launcher.util.Dp
 import com.auratv.launcher.util.dp
 import com.auratv.launcher.util.sizeDp
 
@@ -42,7 +36,7 @@ class AllAppsOverlay(activity: MainActivity, private val pickFavorites: Boolean 
     private val cells = ArrayList<TileCell>()
 
     override val root: View = FrameLayout(ctx).apply {
-        addView(Backdrop(ctx), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        addView(PanelBackdrop(ctx, 104f), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(activity.safeH, 104.dp, activity.safeH, 0)
@@ -139,22 +133,4 @@ class AllAppsOverlay(activity: MainActivity, private val pickFavorites: Boolean 
     override fun focusInitial() { cells.firstOrNull()?.requestFocus() }
 
     override fun onThemeChanged() { restyle(); rebuild() }
-
-    /** Same glass backdrop as Settings: Home's brand and clock stay visible above it. */
-    private class Backdrop(c: Context) : View(c) {
-        private val paint = Paint()
-
-        override fun onDraw(cv: Canvas) {
-            val t = Style.theme
-            val top = 70f * Dp.density
-            val solid = 104f * Dp.density
-            paint.shader = LinearGradient(0f, top, 0f, solid, Style.withAlpha(t.panel, 0), Style.withAlpha(t.panel, 255), Shader.TileMode.CLAMP)
-            cv.drawRect(0f, top, width.toFloat(), solid, paint)
-            paint.shader = null
-            paint.color = Style.withAlpha(t.panel, 255)
-            cv.drawRect(0f, solid, width.toFloat(), height.toFloat(), paint)
-            paint.color = Style.withAlpha(t.shade, 90)
-            cv.drawRect(0f, 0f, width.toFloat(), top, paint)
-        }
-    }
 }

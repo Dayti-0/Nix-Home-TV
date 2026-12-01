@@ -8,11 +8,9 @@
     <!-- Implied by the location permission (Wi-Fi name only); TVs have no location hardware. -->
     <uses-feature android:name="android.hardware.location" android:required="false" />
 
-    <!-- Only used when you import your own wallpapers / videos or write a settings backup. -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Only for the settings backup in /sdcard/AuraTV on Android 9 and older. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
 
     <!-- Home's Wi-Fi chip: reads whether you're online and the network's name. Read-only. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

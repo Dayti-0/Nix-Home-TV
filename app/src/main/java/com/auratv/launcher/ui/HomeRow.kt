@@ -21,8 +21,6 @@ class HomeRow(context: Context) : ViewGroup(context) {
     var spacing = 0
     var verticalExit: ((direction: Int, fromIndex: Int) -> View?)? = null
     var onCellFocused: ((index: Int) -> Unit)? = null
-    /** False inside [HomeGrid]: the row always fits, so it never scrolls sideways. */
-    var scrollable = true
     private var offset = 0f
 
     init {
@@ -88,7 +86,6 @@ class HomeRow(context: Context) : ViewGroup(context) {
 
     /** Keeps the focused tile inside the viewport with one tile of look-ahead on either side. */
     fun scrollToIndex(idx: Int, animate: Boolean) {
-        if (!scrollable) return
         val cell = strip.getChildAt(idx) ?: return
         if (width == 0) return
         val vp = viewport()

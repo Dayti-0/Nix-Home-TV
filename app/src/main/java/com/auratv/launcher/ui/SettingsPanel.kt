@@ -30,7 +30,6 @@ import com.auratv.launcher.settings.Prefs
 import com.auratv.launcher.util.Dp
 import com.auratv.launcher.util.dp
 import com.auratv.launcher.util.sizeDp
-import java.io.File
 
 /**
  * Full-screen two-pane settings from the Aura design: a sidebar of sections on the left (moving
@@ -56,8 +55,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                val thumb: (((Bitmap?) -> Unit) -> Unit)?, val run: () -> Unit) : Item()
     object ThemeCards : Item()
     object Swatches : Item()
-    class WallpaperGrid(val ids: List<Pair<String, String>>, val selected: String?, val onPick: (String) -> Unit) : Item()
-    class Buttons(val buttons: List<Triple<Int, String, () -> Unit>>) : Item()
 
     class Page(val title: String, val build: () -> List<Item>) {
         /** Last focused row (index among the page's focusables) and scroll offset, restored on return. */
@@ -130,7 +127,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     override val coversWallpaper = true
 
-    private val backdrop = Backdrop(ctx)
+    private val backdrop = PanelBackdrop(ctx, 106f)
 
     override val root: View = FrameLayout(ctx).apply {
         addView(backdrop, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -455,15 +452,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             }
         }, 116, 70)
         is Swatches -> swatchRow()
-        is WallpaperGrid -> wallpaperGrid(item)
-        is Buttons -> LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = lp(10.dp)
-            item.buttons.forEachIndexed { i, (icon, label, run) ->
-                addView(PillButton(ctx, icon, label).apply { setOnClickListener { run() } },
-                    LinearLayout.LayoutParams(0, 46.dp, 1f).apply { if (i > 0) leftMargin = 12.dp })
-            }
-        }
     }
 
     // ---------------------------------------------------------------- cards (themes, wallpapers)
@@ -490,32 +478,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                 })
             }
         })
-    }
-
-    private fun wallpaperGrid(item: WallpaperGrid): View = LinearLayout(ctx).apply {
-        orientation = LinearLayout.VERTICAL
-        clipChildren = false
-        layoutParams = lp()
-        val cols = 3
-        val w = 168.dp
-        val h = 94.dp
-        var row: LinearLayout? = null
-        val token = pageToken
-        item.ids.forEachIndexed { i, (id, name) ->
-            if (i % cols == 0) {
-                row = LinearLayout(ctx).apply {
-                    orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false
-                    setPadding(4.dp, 4.dp, 0, 6.dp)
-                }
-                addView(row)
-            }
-            val card = Card(ctx, w, h, name, id == item.selected)
-            activity.loadThumb(id) { b -> if (token == pageToken && b != null) card.image.setImageBitmap(b) }
-            card.setOnClickListener { item.onPick(id) }
-            row!!.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                if (i % cols != 0) leftMargin = 14.dp
-            })
-        }
     }
 
     private fun swatchRow(): View = LinearLayout(ctx).apply {
@@ -575,8 +537,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     // ---------------------------------------------------------------- pages
 
-    private fun minutesLabel(m: Int) = when (m) { 0 -> "Jamais"; 60 -> "Toutes les heures"; else -> "Toutes les $m minutes" }
-
     private fun appearancePage() = Page("Apparence") {
         listOf(
             Section("Thème"),
@@ -593,76 +553,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             }, "Uni est le plus léger ; la lueur prend la couleur de l’appli sélectionnée"),
             Toggle("Bouton Mode enfants", "Sur l’accueil, à côté de Paramètres", { p.showKidsChip }, { p.showKidsChip = it; activity.applyAppearance() }),
         )
-    }
-
-    private fun wallpapersPage() = Page("Fonds d’écran") {
-        val cat = activity.wallpaper.catalog
-        val all = cat.all(p.importedWallpapers).map { it.id to it.name }
-        val items = ArrayList<Item>()
-        val types = listOf(Prefs.TYPE_SOLID, Prefs.TYPE_GLOW, Prefs.TYPE_IMAGE)
-        items += Choice("Fond", listOf("Uni", "Lueur d’ambiance", "Fond d’écran"),
-            { types.indexOf(p.wallpaperType).let { if (it < 0) 2 else it } }, {
-            p.wallpaperType = types[it]
-            activity.wallpaper.refresh()
-            activity.applyAppearance()
-        }, "Uni est le plus léger ; la lueur prend la couleur de l’appli sélectionnée")
-        items += WallpaperGrid(all, if (p.wallpaperType == Prefs.TYPE_IMAGE) p.wallpaperId else null) { id ->
-            activity.wallpaper.select(id)
-            activity.applyAppearance()
-            reload()
-        }
-        items += Buttons(listOf(
-            Triple(R.drawable.ic_add_image, "Ajouter un fond personnel") { activity.withStoragePermission { push(importPage()) } },
-        ))
-        items += Choice("Changer de fond", Prefs.ROTATION_CHOICES.map { minutesLabel(it) },
-            { Prefs.ROTATION_CHOICES.indexOf(p.rotationMinutes).coerceAtLeast(0) },
-            { p.rotationMinutes = Prefs.ROTATION_CHOICES[it]; p.lastWallpaperChange = System.currentTimeMillis(); activity.wallpaper.refresh() })
-        items += Section("Vidéo")
-        items += Nav("Fond vidéo", { if (p.wallpaperType == Prefs.TYPE_VIDEO) "Activé · " + File(p.videoPath).name else "Utiliser un MP4 local (sans le son)" }) {
-            activity.withStoragePermission { push(videoPage()) }
-        }
-        if (p.importedWallpapers.isNotEmpty()) items += Nav("Retirer les fonds importés") { push(removeImportsPage()) }
-        items
-    }
-
-    private fun importPage() = Page("Ajouter un fond personnel") {
-        val files = activity.wallpaper.catalog.scanMedia(video = false)
-        if (files.isEmpty()) listOf(
-            Info("Aucune image trouvée. Copiez des fichiers JPG ou PNG dans /sdcard/AuraTV (par exemple avec Downloader ou adb push), puis revenez ici.", ""),
-        ) else files.map { f ->
-            Pick(f.name, f.parentFile?.name + " · " + (f.length() / 1024) + " Ko", false,
-                thumb = { cb -> activity.loadFileThumb(f, cb) }) {
-                activity.importWallpaper(f) { pop() }
-            }
-        }
-    }
-
-    private fun removeImportsPage() = Page("Retirer les fonds importés") {
-        p.importedWallpapers.mapIndexed { i, id ->
-            Pick("Import ${i + 1}", "OK pour supprimer", false, thumb = { cb -> activity.loadThumb(id, cb) }) {
-                activity.removeImported(id)
-                if (p.importedWallpapers.isEmpty()) pop() else reload()
-            }
-        }
-    }
-
-    private fun videoPage() = Page("Fond vidéo") {
-        val files = activity.wallpaper.catalog.scanMedia(video = true)
-        val items = ArrayList<Item>()
-        items += Info("Lu sans le son (la piste audio n’est jamais ouverte) et décodé par la puce. Les images cinématiques consomment moins.", "")
-        if (p.wallpaperType == Prefs.TYPE_VIDEO) items += Action("Revenir aux images") {
-            p.wallpaperType = Prefs.TYPE_IMAGE; activity.wallpaper.refresh(); reload()
-        }
-        if (files.isEmpty()) items += Info("Aucune vidéo trouvée. Copiez un MP4 (H.264, 1080p conseillé) dans /sdcard/AuraTV ou Movies.", "")
-        for (f in files) items += Pick(f.name, f.parentFile?.name + " · " + (f.length() / (1024 * 1024)) + " Mo",
-            p.wallpaperType == Prefs.TYPE_VIDEO && p.videoPath == f.path, null) {
-            p.videoPath = f.path
-            p.wallpaperType = Prefs.TYPE_VIDEO
-            p.videoWarningShown = false
-            activity.wallpaper.refresh()
-            reload()
-        }
-        items
     }
 
     private fun appsPage() = Page("Applis") {
@@ -750,12 +640,9 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     private fun layoutPage() = Page("Disposition") {
         val items = ArrayList<Item>()
-        // NixTV Home : toujours des rangées (la grille et la position du dock ont été retirées).
-        if (!p.homeGrid) {
-            items += Choice("Taille des favoris", Style.SIZE_NAMES, { p.iconSize }, { p.iconSize = it; activity.applyAppearance() })
-            items += Toggle("Rangée Utilisées récemment", get = { p.showRecentsRow }, set = { p.showRecentsRow = it; activity.refreshRecents(); activity.rebuildHome() })
-            items += Toggle("Rangée Toutes les applis", "Une rangée de plus avec toutes les autres applis", { p.showAppsRow }, { p.showAppsRow = it; activity.rebuildHome() })
-        }
+        items += Choice("Taille des favoris", Style.SIZE_NAMES, { p.iconSize }, { p.iconSize = it; activity.applyAppearance() })
+        items += Toggle("Rangée Utilisées récemment", get = { p.showRecentsRow }, set = { p.showRecentsRow = it; activity.refreshRecents(); activity.rebuildHome() })
+        items += Toggle("Rangée Toutes les applis", "Une rangée de plus avec toutes les autres applis", { p.showAppsRow }, { p.showAppsRow = it; activity.rebuildHome() })
         items += Choice("Animations", listOf("Douces", "Normales", "Rapides", "Désactivées"), { p.uiAnimSpeed }, { p.uiAnimSpeed = it; Style.load(p) })
         items
     }
@@ -930,24 +817,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     // ---------------------------------------------------------------- small views
 
-    /** Dark glass over the wallpaper, fading out at the top so Home's brand and clock stay visible. */
-    private class Backdrop(c: Context) : View(c) {
-        private val paint = Paint()
-
-        override fun onDraw(cv: Canvas) {
-            val t = Style.theme
-            val top = 70f * Dp.density
-            val solid = 106f * Dp.density
-            paint.shader = LinearGradient(0f, top, 0f, solid, Style.withAlpha(t.panel, 0), Style.withAlpha(t.panel, 255), Shader.TileMode.CLAMP)
-            cv.drawRect(0f, top, width.toFloat(), solid, paint)
-            paint.shader = null
-            paint.color = Style.withAlpha(t.panel, 255)
-            cv.drawRect(0f, solid, width.toFloat(), height.toFloat(), paint)
-            paint.color = Style.withAlpha(t.shade, 90)
-            cv.drawRect(0f, 0f, width.toFloat(), top, paint)
-        }
-    }
-
     private class SideItem(c: Context, icon: Int, label: String) : LinearLayout(c) {
         private val img = ImageView(c).apply { setImageResource(icon) }
         private val text = TextView(c).apply { text = label; sizeDp(16f); typeface = Style.REGULAR }
@@ -1077,38 +946,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         }
     }
 
-    private class PillButton(c: Context, icon: Int, label: String) : LinearLayout(c) {
-        private val img = ImageView(c).apply { setImageResource(icon) }
-        private val text = TextView(c).apply { text = label; sizeDp(15f); typeface = Style.REGULAR }
-
-        init {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER
-            isFocusable = true
-            isClickable = true
-            if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
-            addView(img, LayoutParams(20.dp, 20.dp))
-            addView(text, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = 10.dp })
-            refresh()
-        }
-
-        private fun refresh() {
-            val t = Style.theme
-            background = GradientDrawable().apply {
-                cornerRadius = 10f * Dp.density
-                setColor(if (isFocused) Style.withAlpha(Style.accent, FocusSpec.FILL_ALPHA) else Style.withAlpha(t.text, 18))
-                setStroke(1.dp, if (isFocused) Style.withAlpha(Style.accent, FocusSpec.STROKE_ALPHA) else Style.withAlpha(t.text, 40))
-            }
-            text.setTextColor(t.text)
-            img.setColorFilter(t.text)
-        }
-
-        override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
-            super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
-            refresh()
-        }
-    }
-
     /** "Choisi" marker: accent disc with a white ✓, drawn in one pass. */
     private class CheckBadge(c: Context) : View(c) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1122,13 +959,15 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         }
 
         companion object {
+            private val path = android.graphics.Path()
+
             fun drawCheck(cv: Canvas, cx: Float, cy: Float, s: Float, color: Int, paint: Paint) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = maxOf(1.6f * Dp.density, s * 0.28f)
                 paint.strokeCap = Paint.Cap.ROUND
                 paint.strokeJoin = Paint.Join.ROUND
                 paint.color = color
-                val path = android.graphics.Path()
+                path.reset()
                 path.moveTo(cx - s * 0.75f, cy + s * 0.02f)
                 path.lineTo(cx - s * 0.2f, cy + s * 0.55f)
                 path.lineTo(cx + s * 0.8f, cy - s * 0.5f)
@@ -1149,7 +988,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             val w = width.toFloat()
             val h = height.toFloat()
             paint.color = if (checked) Style.accent else Style.withAlpha(Style.theme.text, 60)
-            cv.drawRoundRect(RectF(0f, 0f, w, h), h / 2, h / 2, paint)
+            cv.drawRoundRect(0f, 0f, w, h, h / 2, h / 2, paint)
             // Knob contrasts with the track (a white accent, e.g. Minimal Dark, hid the "on" state).
             paint.color = if (checked) Style.contrastOn(Style.accent) else Color.WHITE
             val r = h / 2 - 3f * Dp.density

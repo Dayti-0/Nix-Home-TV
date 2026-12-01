@@ -5,14 +5,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.Shader
 import android.os.Build
 import android.view.View
 import com.auratv.launcher.util.dp
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * Darkens the wallpaper for legibility in ONE full-screen pass: uniform dim, top shade and bottom
@@ -45,71 +42,6 @@ class ScrimView(context: Context) : View(context) {
 
     override fun hasOverlappingRendering() = false
 }
-
-/** Focusable round settings button with a drawn gear glyph (no icon assets needed). */
-class GearButton(context: Context) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val gear = Path()
-    private val hole = Path()
-
-    init {
-        isFocusable = true
-        isClickable = true
-        if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
-        contentDescription = "Paramètres"
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        gear.reset(); hole.reset()
-        val cx = w / 2f; val cy = h / 2f
-        val rOuter = w * 0.25f; val rInner = w * 0.19f
-        val teeth = 8
-        for (i in 0 until teeth * 2) {
-            val a0 = Math.PI * 2 * i / (teeth * 2) - Math.PI / (teeth * 2)
-            val a1 = a0 + Math.PI * 2 / (teeth * 2)
-            val r = if (i % 2 == 0) rOuter else rInner
-            val x0 = cx + r * cos(a0).toFloat(); val y0 = cy + r * sin(a0).toFloat()
-            val x1 = cx + r * cos(a1).toFloat(); val y1 = cy + r * sin(a1).toFloat()
-            if (i == 0) gear.moveTo(x0, y0) else gear.lineTo(x0, y0)
-            gear.lineTo(x1, y1)
-        }
-        gear.close()
-        hole.addCircle(cx, cy, w * 0.09f, Path.Direction.CW)
-        gear.fillType = Path.FillType.EVEN_ODD
-        gear.addPath(hole)
-    }
-
-    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
-        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
-        val s = if (gainFocus) FocusSpec.SMALL_SCALE else 1f
-        animate().scaleX(s).scaleY(s).setDuration(Style.dur(if (gainFocus) FocusSpec.IN_MS else FocusSpec.OUT_MS))
-            .setInterpolator(Style.easeOut).start()
-        invalidate()
-    }
-
-    override fun onDraw(c: Canvas) {
-        val t = Style.theme
-        val r = width / 2f
-        if (isFocused) {
-            paint.color = t.text
-            c.drawCircle(r, r, r, paint)
-            paint.color = Style.withAlpha(t.shade, 255)
-        } else {
-            paint.color = Style.withAlpha(t.shade, 110)
-            c.drawCircle(r, r, r, paint)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 1.2f * com.auratv.launcher.util.Dp.density
-            paint.color = Style.withAlpha(t.text, 90)
-            c.drawCircle(r, r, r - paint.strokeWidth, paint)
-            paint.style = Paint.Style.FILL
-            paint.color = Style.withAlpha(t.text, 235)
-        }
-        c.drawPath(gear, paint)
-    }
-}
-
-/** Thin progress-free spacer helper. */
-fun spacer(ctx: Context, h: Int) = View(ctx).apply { minimumHeight = h.dp }
 
 /**
  * Vertical scroller for overlay pages (Settings, All Apps).
@@ -235,7 +167,7 @@ class ChipButton(context: Context, private val icon: Int, text: String) : View(c
                     c.drawRoundRect(l, t, l + cell, t + cell, cell * 0.25f, cell * 0.25f, p)
                 }
             }
-            ICON_WIFI, ICON_WIFI_OFF -> {
+            ICON_WIFI -> {
                 p.style = Paint.Style.STROKE
                 val cx = x + s / 2; val cy = y + s * 0.92f
                 for (k in 1..3) {
@@ -244,16 +176,6 @@ class ChipButton(context: Context, private val icon: Int, text: String) : View(c
                 }
                 p.style = Paint.Style.FILL
                 c.drawCircle(cx, cy - s * 0.04f, s * 0.08f, p)
-                if (icon == ICON_WIFI_OFF) {
-                    p.style = Paint.Style.STROKE
-                    c.drawLine(x + s * 0.1f, y + s * 0.1f, x + s * 0.9f, y + s * 0.9f, p)
-                }
-            }
-            ICON_EXIT -> {
-                p.style = Paint.Style.STROKE
-                c.drawLine(x, y + s * 0.5f, x + s, y + s * 0.5f, p)
-                c.drawLine(x + s * 0.55f, y + s * 0.1f, x + s, y + s * 0.5f, p)
-                c.drawLine(x + s * 0.55f, y + s * 0.9f, x + s, y + s * 0.5f, p)
             }
             ICON_GEAR, ICON_KIDS -> {
                 settingsGlyph?.apply {
@@ -268,9 +190,7 @@ class ChipButton(context: Context, private val icon: Int, text: String) : View(c
     companion object {
         const val ICON_GRID = 0
         const val ICON_WIFI = 1
-        const val ICON_WIFI_OFF = 2
         const val ICON_GEAR = 3
-        const val ICON_EXIT = 4
         const val ICON_KIDS = 5
     }
 }

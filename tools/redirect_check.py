@@ -21,7 +21,7 @@ from ui_check import Dev, Run, open_settings, set_pref, PKG  # noqa: E402
 TEST_HOME = "com.android.launcher3"
 HOME_ACT = TEST_HOME + "/.Launcher"
 RECEIVER = "com.auratv.launcher.redirect.BootReceiver"
-SERVICE = PKG + "/.redirect.HomeRedirectService"
+SERVICE = PKG + "/com.auratv.launcher.redirect.HomeRedirectService"
 
 
 def receiver_state(d):
