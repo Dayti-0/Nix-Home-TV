@@ -56,10 +56,22 @@ class HomeScreenshotTest {
         repeat((ms / 50).toInt()) { Thread.sleep(25); looper.idleFor(Duration.ofMillis(50)) }
     }
 
+    /** Rendu matériel (PixelCopy) : coins arrondis, halos et dégradés comme sur la télé. */
     private fun capture(activity: MainActivity, name: String) {
         val root = activity.window.decorView
+        // Robolectric ne dessine pas de TextureView (l'aperçu vidéo, vide ici) : masquée le temps de la capture.
+        val textures = ArrayList<View>()
+        fun hide(v: View) {
+            if (v is android.view.TextureView && v.visibility == View.VISIBLE) { v.visibility = View.INVISIBLE; textures += v }
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) hide(v.getChildAt(i))
+        }
+        hide(root)
         val b = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
-        root.draw(android.graphics.Canvas(b))
+        var result = -1
+        android.view.PixelCopy.request(activity.window, b, { result = it }, android.os.Handler(Looper.getMainLooper()))
+        shadowOf(Looper.getMainLooper()).idle()
+        textures.forEach { it.visibility = View.VISIBLE }
+        assertEquals("capture $name", android.view.PixelCopy.SUCCESS, result)
         val dir = File(System.getProperty("nixtv.screenshots") ?: "build/ecrans").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

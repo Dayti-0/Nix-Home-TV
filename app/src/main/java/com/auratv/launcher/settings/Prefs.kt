@@ -65,8 +65,11 @@ class Prefs(context: Context) {
 
     // Home & apps
     var rowPosition by int("row_pos", 1) // 0 centred, 1 lower third
-    /** Home shows every app in a 4-column grid (true) or one favourites row plus Recently Used (false). */
-    var homeGrid by bool("home_grid", false)
+    /**
+     * GlowHome's app grid is gone: NixTV Home always shows rows. Not stored, so restoring an old
+     * GlowHome backup can no longer switch it back on with no way out.
+     */
+    val homeGrid get() = false
     /** Release launcher artwork caches after leaving Home. */
     var keepTvLight by bool("keep_light", context.resources.getBoolean(com.auratv.launcher.R.bool.def_keep_tv_light))
 
@@ -104,6 +107,12 @@ class Prefs(context: Context) {
     var videoWarningShown by bool("video_warning_shown", false)
     /** The first-start "Faire de NixTV Home l’écran d’accueil" prompt was answered (or dismissed) once. */
     var homePromptAnswered by bool("home_prompt_answered", false)
+
+    /** Mise à jour automatique depuis GitHub (au démarrage de la télé, puis toutes les 6 h). */
+    var autoUpdate by bool("auto_update", true)
+    var updateCheckedAt by long("update_checked_at", 0L)
+    /** Version refusée par Android (autre clé de signature) : pas retentée. */
+    var updateSkip by str("update_skip", "")
 
     fun hiddenSet(): Set<String> = hidden.toHashSet()
 
@@ -212,7 +221,8 @@ class Prefs(context: Context) {
         /** One flat colour: nothing to decode, animate or redraw (the default since 0.6.2). */
         const val TYPE_SOLID = "solid"
         const val DEFAULT_WALLPAPER = "asset:lake.jpg"
-        private val TRANSIENT_KEYS = setOf("button_capture_since", "tried_button", "known_apps", "wp_last_change", "redirect_log", "launch_history")
+        private val TRANSIENT_KEYS = setOf("button_capture_since", "tried_button", "known_apps", "wp_last_change", "redirect_log", "launch_history",
+            "update_checked_at", "update_skip")
 
         val ROTATION_CHOICES = intArrayOf(0, 5, 15, 30, 60)
         val DIM_CHOICES = intArrayOf(0, 10, 20, 30, 40, 50, 60)

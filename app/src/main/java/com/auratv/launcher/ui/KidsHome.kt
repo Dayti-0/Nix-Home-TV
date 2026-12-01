@@ -73,7 +73,9 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
     }
     private val row = HomeRow(activity).apply {
         spacing = 18.dp - TileCell.GLOW_PAD.dp
-        setPadding(18.dp, 18.dp, 18.dp, 0)
+        // Each card already reserves its glow margin to the right and below: the tray looks even
+        // and the focus glow fades out inside it instead of being cut by its rounded edge.
+        setPadding(TRAY_PAD.dp, (TRAY_PAD - 2).dp, (TRAY_PAD - TileCell.GLOW_PAD).dp, 6.dp)
         verticalExit = { direction, index -> if (direction == View.FOCUS_UP) exit else cellAt(index) }
     }
     private val grid = HomeGrid(activity).apply {
@@ -99,10 +101,6 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
             leftMargin = activity.safeH
             topMargin = activity.safeV
         })
-        addView(exit, LayoutParams(-2, 44.dp, Gravity.TOP or Gravity.END).apply {
-            rightMargin = activity.safeH
-            topMargin = activity.safeV
-        })
         exit.setOnClickListener { activity.exitKidsMode() }
         exit.setOnKeyListener { _, code, event ->
             code == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN &&
@@ -112,7 +110,7 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         column.addView(title, LinearLayout.LayoutParams(-1, -2))
         dock.clipToOutline = true
         column.addView(dock, LinearLayout.LayoutParams(-1, LayoutParams.WRAP_CONTENT).apply {
-            leftMargin = activity.safeH - 18.dp
+            leftMargin = activity.safeH - TRAY_PAD.dp
             rightMargin = leftMargin
             topMargin = 14.dp
         })
@@ -120,6 +118,12 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
             topMargin = (resources.displayMetrics.heightPixels *
                 (if (useGrid || activity.prefs.rowPosition != 0) 0.29f else 0.27f)).toInt()
             bottomMargin = activity.safeV
+        })
+        // After the apps: Android's default focus is the first focusable view, and a child's first
+        // OK must open an app, not the parents' PIN.
+        addView(exit, LayoutParams(-2, 44.dp, Gravity.TOP or Gravity.END).apply {
+            rightMargin = activity.safeH
+            topMargin = activity.safeV
         })
     }
 
@@ -195,6 +199,7 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
     }
 
     private companion object {
+        const val TRAY_PAD = 30
         val NAVY = 0xff111338.toInt()
         val GOLD = 0xffffc526.toInt()
     }
@@ -218,9 +223,9 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         val h = w * 9 / 16
         grid.columns = if (next.size in 5..6) 3 else 4
         val visibleColumns = if (useGrid) minOf(grid.columns, next.size) else next.size
-        val trayWidth = 2 * gap + glow + visibleColumns * w + (visibleColumns - 1).coerceAtLeast(0) * gap
+        val trayWidth = 2 * TRAY_PAD.dp + visibleColumns * w + (visibleColumns - 1).coerceAtLeast(0) * gap
         val params = dock.layoutParams as LinearLayout.LayoutParams
-        params.width = minOf(trayWidth, available + 2 * gap)
+        params.width = minOf(trayWidth, available + 2 * TRAY_PAD.dp)
         dock.layoutParams = params
         val cells = next.mapIndexed { index, app ->
             activity.makeCell(app, w, h, false).apply {

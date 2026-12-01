@@ -39,6 +39,8 @@ class TileCell(context: Context, val entry: AppEntry?, kind: Int) : FrameLayout(
     var media: com.auratv.launcher.nixtv.NixItem? = null
     var nixArt: NixCardArt? = null
     private var showOuterLabel = true
+    private var artW = 0
+    private var artH = 0
 
     init {
         clipChildren = false
@@ -61,6 +63,7 @@ class TileCell(context: Context, val entry: AppEntry?, kind: Int) : FrameLayout(
     /** [innerLabel]: name drawn inside the card (Recently Used); otherwise below it (Favourites). */
     fun bindSize(w: Int, h: Int, showLabel: Boolean, innerLabel: Boolean = false) {
         showOuterLabel = showLabel && !innerLabel
+        artW = w; artH = h
         tile.innerLabel = innerLabel
         tile.layoutParams = LayoutParams(w, h)
         val pad = GLOW_PAD.dp
@@ -76,7 +79,8 @@ class TileCell(context: Context, val entry: AppEntry?, kind: Int) : FrameLayout(
 
     fun applyTheme() {
         label.setTextColor(if (isFocused) Style.theme.text else Style.withAlpha(Style.theme.text, 200))
-        (glow.background as? BitmapDrawable)?.setTint(Style.withAlpha(Style.glowColor, 255))
+        // Couleur et coins du halo suivent le thème.
+        if (artW > 0) glow.background = glowDrawable(artW, artH)
         tile.onThemeChanged()
     }
 
@@ -133,23 +137,29 @@ class TileCell(context: Context, val entry: AppEntry?, kind: Int) : FrameLayout(
         const val GLOW_PAD = 22
 
         private val glowCache = HashMap<Long, Bitmap>()
+        private var glowCorner = -1f
 
         /**
          * Soft glow mask rendered once per card size in software (BlurMaskFilter), stored as ALPHA_8
-         * (1 byte/pixel) and tinted at draw time. Drawing it is a single textured quad.
+         * (1 byte/pixel) and tinted at draw time. Drawing it is a single textured quad. The blur
+         * fades out completely 3 σ inside the bitmap: its edges never show, even scaled with the card.
          */
         fun glowDrawable(w: Int, h: Int): BitmapDrawable {
+            val corner = Style.theme.cornerDp
+            if (corner != glowCorner) { glowCache.clear(); glowCorner = corner }
             val key = (w.toLong() shl 32) or h.toLong()
             val bmp = glowCache.getOrPut(key) {
                 val pad = GLOW_PAD.dp
+                val sigma = pad / 4f
+                val inset = sigma * 3
                 val b = Bitmap.createBitmap(w + pad * 2, h + pad * 2, Bitmap.Config.ALPHA_8)
                 val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    maskFilter = BlurMaskFilter(pad * 0.62f, BlurMaskFilter.Blur.NORMAL)
+                    // Skia : σ = 0,57735 × rayon + 0,5.
+                    maskFilter = BlurMaskFilter((sigma - 0.5f) / 0.57735f, BlurMaskFilter.Blur.NORMAL)
                     alpha = FocusSpec.GLOW_MASK_ALPHA
                 }
-                val inset = pad * 0.55f
-                Canvas(b).drawRoundRect(RectF(inset, inset, w + pad * 2 - inset, h + pad * 2 - inset),
-                    Style.theme.cornerDp.dp + 6f, Style.theme.cornerDp.dp + 6f, p)
+                val r = corner.dp + pad - inset
+                Canvas(b).drawRoundRect(RectF(inset, inset, w + pad * 2 - inset, h + pad * 2 - inset), r, r, p)
                 b
             }
             return BitmapDrawable(null as android.content.res.Resources?, bmp).apply { setTint(Style.glowColor) }

@@ -33,8 +33,7 @@ internal class KidsScenery(context: Context) : View(context) {
         paint.shader = if (day) daySky else nightSky
         c.drawRect(0f, 0f, 400f, 225f, paint)
         paint.shader = null
-        c.save()
-        c.translate(0f, 76f)
+        // Sun / moon high in the sky: lower down they sat behind the app tray.
         if (day) {
             cloud(c, 282f, 41f, 1f)
             cloud(c, 312f, 70f, .78f)
@@ -65,8 +64,6 @@ internal class KidsScenery(context: Context) : View(context) {
             star(c, 335f, 59f, 2.3f)
             star(c, 326f, 70f, 1.4f)
         }
-
-        c.restore()
 
         ink(0xff79c8a5, 0xff414e8e)
         hill(c, 189f, 31f, 178f, 50f, 180f, 89f, 198f, 150f)

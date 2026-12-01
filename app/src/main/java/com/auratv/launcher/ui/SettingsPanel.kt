@@ -74,8 +74,8 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         SectionDef("Applis", R.drawable.ic_apps) { appsPage() },
         SectionDef("Disposition", R.drawable.ic_layout) { layoutPage() },
         SectionDef("Système", R.drawable.ic_system) { systemPage() },
-        SectionDef("Mode enfants", R.drawable.ic_apps) { kidsPage() },
-        SectionDef("Boutons de la télécommande", R.drawable.ic_remote) { remotePage() },
+        SectionDef("Mode enfants", R.drawable.ic_chip_kids) { kidsPage() },
+        SectionDef("Télécommande", R.drawable.ic_remote) { remotePage() },
         SectionDef("À propos", R.drawable.ic_about) { aboutPage() },
     )
     private var section = 0
@@ -264,7 +264,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         pageToken++
         crumb.text = when {
             stack.size <= 1 -> ""
-            sections[section].title == "Boutons de la télécommande" -> stack.first().title.uppercase()
+            sections[section].title == "Télécommande" -> stack.first().title.uppercase()
             else -> stack.dropLast(1).joinToString("  ›  ") { it.title }.uppercase()
         }
         crumb.visibility = if (stack.size > 1) View.VISIBLE else View.GONE
@@ -470,21 +470,26 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     private class CardSpec(val title: String, val selected: Boolean, val render: ((Bitmap?) -> Unit) -> Unit, val run: () -> Unit)
 
+    /** Cards three to a line: all six themes fit beside the sidebar (a sixth one was cut off). */
     private fun cardRow(specs: List<CardSpec>, wDp: Int, hDp: Int): View = LinearLayout(ctx).apply {
-        orientation = LinearLayout.HORIZONTAL
+        orientation = LinearLayout.VERTICAL
         clipChildren = false
-        clipToPadding = false // the focused card scales past the row's padding edge
         layoutParams = lp()
-        setPadding(4.dp, 4.dp, 0, 10.dp)
         val token = pageToken
-        specs.forEachIndexed { i, s ->
-            val card = Card(ctx, wDp.dp, hDp.dp, s.title, s.selected)
-            s.render { b -> if (token == pageToken && b != null) card.image.setImageBitmap(b) }
-            card.setOnClickListener { s.run() }
-            addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                if (i > 0) leftMargin = 12.dp
-            })
-        }
+        for (line in specs.chunked(3)) addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            clipChildren = false
+            clipToPadding = false // the focused card scales past the row's padding edge
+            setPadding(4.dp, 4.dp, 0, 10.dp)
+            line.forEachIndexed { i, s ->
+                val card = Card(ctx, wDp.dp, hDp.dp, s.title, s.selected)
+                s.render { b -> if (token == pageToken && b != null) card.image.setImageBitmap(b) }
+                card.setOnClickListener { s.run() }
+                addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    if (i > 0) leftMargin = 12.dp
+                })
+            }
+        })
     }
 
     private fun wallpaperGrid(item: WallpaperGrid): View = LinearLayout(ctx).apply {
@@ -732,14 +737,14 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     }
 
     fun resumeRemoteSetup() {
-        showSection(sections.indexOfFirst { it.title == "Boutons de la télécommande" })
+        showSection(sections.indexOfFirst { it.title == "Télécommande" })
         remoteButtons.resumeSetup()
     }
 
     private fun remotePage(): Page = remoteButtons.page()
 
     internal val remoteButtons = RemoteButtons(activity, ::push, { stack.lastOrNull() }, {
-        showSection(sections.indexOfFirst { it.title == "Boutons de la télécommande" })
+        showSection(sections.indexOfFirst { it.title == "Télécommande" })
         focusContent()
     }, ::reload)
 
@@ -791,6 +796,9 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             if (DefaultHome.isAuraHome(ctx)) "C’est fait : la touche Accueil ouvre NixTV Home" else "Pour que la touche Accueil ouvre NixTV Home") { activity.offerDefaultHome() }
         items += Toggle("Garder la télé légère", "Libère les images en cache quand vous quittez l’accueil.",
             { p.keepTvLight }, { p.keepTvLight = it })
+        items += Toggle("Mises à jour automatiques", "Au démarrage de la télé, installe la dernière version publiée",
+            { p.autoUpdate }, { p.autoUpdate = it; if (it) activity.checkForUpdate() })
+        items += Action("Rechercher une mise à jour", "Version installée : ${BuildConfig.VERSION_NAME}") { activity.checkForUpdate(manual = true) }
         items += Section("Sauvegarde")
         items += Action("Sauvegarder les réglages", "Choisir où enregistrer vos réglages") { push(backupPage(true)) }
         items += Action("Restaurer une sauvegarde", "Choisir un fichier de réglages") { push(backupPage(false)) }

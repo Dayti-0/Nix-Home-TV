@@ -43,6 +43,7 @@ import com.auratv.launcher.wallpaper.DecodeSize
 import com.auratv.launcher.wallpaper.WallpaperController
 import com.auratv.launcher.wallpaper.WallpaperView
 import com.auratv.launcher.settings.BackupFiles
+import com.auratv.launcher.update.AutoUpdate
 import org.json.JSONObject
 import java.io.File
 
@@ -299,12 +300,17 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         homeResumed = true
+        if (kidsHome == null) AutoUpdate.onHomeResumed(this)
     }
 
     override fun onPause() {
         homeResumed = false
+        AutoUpdate.onHomePaused()
         super.onPause()
     }
+
+    /** Mise à jour depuis GitHub : au démarrage de la télé puis toutes les 6 h ; [manual] depuis les paramètres. */
+    fun checkForUpdate(manual: Boolean = false) = AutoUpdate.checkIfDue(this, prefs, manual)
 
     override fun onStart() {
         super.onStart()
@@ -357,8 +363,9 @@ class MainActivity : Activity() {
         try { unregisterReceiver(netReceiver) } catch (_: Exception) {}
     }
 
+    /** Aussi au retour du réseau : une télé qui démarre se connecte souvent après l'accueil. */
     private val netReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(c: android.content.Context, i: Intent) = updateWifiChip()
+        override fun onReceive(c: android.content.Context, i: Intent) { updateWifiChip(); checkForUpdate() }
     }
 
     /** The Wi-Fi chip shows the network name (or "Hors ligne"); selecting it opens network settings. */
@@ -486,7 +493,7 @@ class MainActivity : Activity() {
             } else {
                 for (row in allRows()) {
                     if (row.visibility != View.VISIBLE) continue
-                    val c = (0 until row.cellCount).mapNotNull { row.cellAt(it) }.firstOrNull { it.entry?.key == key }
+                    val c = (0 until row.cellCount).mapNotNull { row.cellAt(it) }.firstOrNull { cellKey(it) == key }
                     if (c != null) { c.requestFocus(); return }
                 }
             }
@@ -831,10 +838,10 @@ class MainActivity : Activity() {
         Bg.main.postDelayed(previewRunnable, PREVIEW_DELAY_MS)
     }
 
-    /** Arrêt immédiat et libération du lecteur (NixTV n'a qu'une connexion par abonnement). */
     /** Adresse de l'aperçu en cours ou en attente de surface (tests). */
     internal val previewUrl: String? get() = if (::heroBackdrop.isInitialized) preview.currentUrl else null
 
+    /** Arrêt immédiat et libération du lecteur (NixTV n'a qu'une connexion par abonnement). */
     fun stopPreview() {
         Bg.main.removeCallbacks(previewRunnable)
         pendingPreview = null
@@ -942,9 +949,10 @@ class MainActivity : Activity() {
         if (focusedKey != null && focusedKey.startsWith("nix:")) {
             val again = visibleRows().flatMap { r -> (0 until r.cellCount).mapNotNull { r.cellAt(it) } }.firstOrNull { cellKey(it) == focusedKey }
             if (again != null) { if (!again.isFocused) again.requestFocus(); updateHero(again) } else focusTop()
-        } else if (!hadNix && hasNix && (currentFocus == null || rowOf(currentFocus) === favRow) && prefs.lastLaunchedKey.isEmpty()) {
-            // Premier affichage des rangées : on commence sur la première chaîne.
-            column.post { focusTop() }
+        } else if (!hadNix && hasNix && (currentFocus == null || rowOf(currentFocus) === favRow) &&
+            prefs.lastLaunchedKey.let { it.isEmpty() || it.startsWith("nix:") }) {
+            // Premier affichage des rangées : la chaîne qu'on regardait, sinon la première.
+            column.post { focusHome() }
         } else (currentFocus as? TileCell)?.let { rowOf(it)?.let { r -> ensureRowVisible(r) } }
     }
 
@@ -1063,6 +1071,8 @@ class MainActivity : Activity() {
         listOf(chipApps, chipWifi, chipKids, chipSettings).forEach { it.invalidate() }
         // Rangées : la bande vitrée n'existe plus qu'en grille ; sinon toutes les rangées se ressemblent.
         dock.background = if (prefs.homeGrid) Style.dockBackground(backdrop) else null
+        // Sans bande vitrée, rien à découper : le halo de la carte sélectionnée reste entier.
+        dock.clipChildren = prefs.homeGrid; dock.clipToOutline = prefs.homeGrid
         appsHeader.setTextColor(Style.withAlpha(t.text, 205))
         for (h in listOf(favHeader, channelsHeader, resumeHeader, liveHeader)) h.setTextColor(Style.withAlpha(t.text, 205))
         recentsHeader.setTextColor(Style.withAlpha(t.text, 205))
@@ -1266,7 +1276,6 @@ class MainActivity : Activity() {
         ensureRowVisible(row)
     }
 
-    /** With several rows on a small TV canvas, slide the column up just enough to show the focused row. */
     /**
      * La rangée sélectionnée monte juste sous le bandeau (son titre à la place de la première
      * rangée) ; celles du dessus s'effacent pour ne jamais passer sous le grand titre.

@@ -28,7 +28,7 @@ object Weather {
         val city = p.weatherCity
         if (city.isEmpty()) return
         if (!force && System.currentTimeMillis() - p.weatherFetchedAt < MAX_AGE_MS) return
-        Bg.apps.execute {
+        Bg.net.execute {
             try {
                 var lat = p.weatherLat; var lon = p.weatherLon
                 if (p.weatherResolvedCity != city || (lat == 0f && lon == 0f)) {

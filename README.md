@@ -28,6 +28,8 @@ fictifs.*
 - **Applis favorites**, toutes les applis, applis masquées, thèmes (dont « NixTV » par défaut),
   fonds d’écran, économiseur d’écran, mode enfants, boutons de la télécommande, sauvegarde.
 - **Touche Accueil sur Fire TV** (Paramètres → Système → Touche Accueil).
+- **Mise à jour automatique** au démarrage de la télé depuis les versions publiées ici (sans
+  confirmation sur Android 12+ ; Android demande une fois d’autoriser NixTV Home à installer des applis).
 - **Météo discrète** à côté de la date (Paramètres → NixTV → Météo ; Open-Meteo, sans compte).
 - **En français**, heure sur 24 h.
 - **Léger** : vues Android de base, sans AndroidX ni Compose ; APK d’environ 1,4 Mo.

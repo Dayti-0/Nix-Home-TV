@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.8 — Mise à jour automatique, halo entier (2026-12-01)
+
+Code de version 108. Contrat NixTV inchangé (version 2.1).
+
+- **Mise à jour automatique** : au démarrage de la télé (puis toutes les 6 h), NixTV Home installe la dernière version publiée sur GitHub, après vérification (SHA-256, même appli, numéro supérieur). Sans confirmation sur Android 12+ ; avant, Android demande « Installer ». Paramètres → Système (interrupteur et « Rechercher une mise à jour »).
+- **Halo de focus entier** : il n’est plus coupé net (bords de son image, cadre de la rangée « Applications », plateau du mode enfants).
+- Paramètres : les six thèmes tiennent à l’écran ; « Télécommande » et l’icône du mode enfants dans la colonne de gauche.
+- Mode enfants : démarre sur la première appli (plus sur « Parents ») ; lune et soleil ne passent plus derrière les applis.
+- Après un redémarrage du lanceur, l’accueil revient sur la chaîne qu’on regardait.
+- Une ancienne sauvegarde GlowHome ne peut plus rebasculer l’accueil en grille sans moyen d’en sortir.
+- La météo ne retarde plus l’affichage des vignettes.
+
 ## 1.0.7 — Aperçu vidéo sur Android 15 (2026-12-01)
 
 Code de version 107. Contrat NixTV version 2.1 (compatible 2 et 1).
