@@ -244,7 +244,8 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Bg.main.removeCallbacks(keepLight) // back on Home within a few seconds: leave everything as it was
-        if (kidsHome != null) return
+        // Kids mode updates too: silently on Android 12+, otherwise Android's prompt waits for normal Home.
+        if (kidsHome != null) { checkForUpdate(); return }
         clockTicker.start()
         homeVisible = true
         nixSource.start(nixListener)

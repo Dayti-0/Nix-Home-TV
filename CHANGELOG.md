@@ -9,6 +9,7 @@ Code de version 109. Contrat NixTV inchangé (version 2.1).
 - Menu d’une appli : la vignette de l’en-tête n’est plus déformée.
 - Économiseur d’écran : une photo illisible est passée en 2 s au lieu d’une minute d’écran noir.
 - Images NixTV limitées à 4 Mo en mémoire.
+- Mise à jour automatique aussi en mode enfants (sans confirmation sur Android 12+ ; sinon la confirmation attend le mode normal).
 - Outils (`aura-setup`, `tv-cleanup`, contrôles sur émulateur) : ils visent enfin `tv.nixtv.launcher` et `NixTVHome-*.apk` ; l’aide « depuis un ordinateur » pointe vers ce dépôt.
 - Code hérité de GlowHome retiré (mode grille, pages de fonds d’écran et d’import) ; plus d’accès aux photos et vidéos demandé sur Android 13+.
 - Publication : dépendances téléchargées via le miroir Google de Maven Central.
