@@ -29,15 +29,18 @@ class FakeNixProvider : ContentProvider() {
         return when (uri.lastPathSegment) {
             c.PATH_INFO -> MatrixCursor(arrayOf(c.COL_VERSION)).apply { addRow(arrayOf<Any>(1)) }
             c.PATH_CHANNELS -> MatrixCursor(arrayOf(c.COL_ID, c.COL_KIND, c.COL_TITLE, c.COL_SUBTITLE, c.COL_DESCRIPTION,
-                c.COL_NEXT, c.COL_IMAGE, c.COL_START, c.COL_END, c.COL_TARGET)).apply {
+                c.COL_NEXT, c.COL_IMAGE, c.COL_START, c.COL_END, c.COL_TARGET, c.COL_PREVIEW)).apply {
                 CHANNELS.forEachIndexed { i, ch ->
+                    // Contrat v2 : aperçu local pour la première chaîne ; la deuxième donne (à tort)
+                    // une adresse de fournisseur, que le lanceur doit ignorer.
+                    val preview = when (i) { 0 -> PREVIEW_OK; 1 -> "http://fournisseur.exemple:8080/live/u/p/101.ts"; else -> null }
                     addRow(arrayOf<Any?>(i + 1L, c.KIND_CHANNEL, ch[0], ch[1], ch[2], ch[3], img("logo", i),
-                        now - (12 + i * 9) * min, now + (35 + i * 7) * min, "chaine:${100 + i}"))
+                        now - (12 + i * 9) * min, now + (35 + i * 7) * min, "chaine:${100 + i}", preview))
                 }
                 // Chaîne sans programme ni logo : son nom ne doit apparaître qu'une fois.
-                addRow(arrayOf<Any?>(50L, c.KIND_CHANNEL, "Dessins animés 24/24", "", "", "", "", 0L, 0L, "chaine:150"))
+                addRow(arrayOf<Any?>(50L, c.KIND_CHANNEL, "Dessins animés 24/24", "", "", "", "", 0L, 0L, "chaine:150", null))
                 // Ligne invalide (pas de cible) : doit être ignorée.
-                addRow(arrayOf<Any?>(99L, c.KIND_CHANNEL, "Sans cible", "", "", "", "", 0L, 0L, ""))
+                addRow(arrayOf<Any?>(99L, c.KIND_CHANNEL, "Sans cible", "", "", "", "", 0L, 0L, "", null))
             }
             c.PATH_RESUME -> MatrixCursor(arrayOf(c.COL_ID, c.COL_KIND, c.COL_TITLE, c.COL_SUBTITLE, c.COL_DESCRIPTION,
                 c.COL_IMAGE, c.COL_BACKDROP, c.COL_POSITION, c.COL_DURATION, c.COL_TARGET)).apply {
@@ -79,6 +82,7 @@ class FakeNixProvider : ContentProvider() {
     companion object {
         /** Heure figée des captures (lundi 30 novembre 2026, 20 h 41). */
         var NOW = 1_796_067_660_000L
+        const val PREVIEW_OK = "http://127.0.0.1:8765/apercu/100?jeton=essai"
 
         val CHANNELS = listOf(
             listOf("Horizon", "Le Grand Voyage", "Des Alpes au Sahara, un tour du monde en train de nuit.", "Journal de la nuit"),

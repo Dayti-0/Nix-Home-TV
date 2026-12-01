@@ -16,7 +16,7 @@ object NixTvContract {
     const val PACKAGE = "tv.nextv.app"
     const val AUTHORITY = "tv.nextv.app.launcher"
     /** Version du contrat que ce lanceur sait lire (colonne `version` de [PATH_INFO]). */
-    const val VERSION = 1
+    const val VERSION = 2
 
     val BASE: Uri = Uri.parse("content://$AUTHORITY")
 
@@ -56,6 +56,11 @@ object NixTvContract {
     /** Identifiant opaque renvoyé à NixTV pour ouvrir l'élément (ex. « chaine:1234 »). */
     const val COL_TARGET = "target"
     const val COL_VERSION = "version"
+    /**
+     * Version 2, chaînes : aperçu vidéo servi par NixTV en local (`http://127.0.0.1:port/…?jeton`),
+     * jamais l'adresse du fournisseur. Toute autre adresse est ignorée.
+     */
+    const val COL_PREVIEW = "preview"
 
     // ---- ouverture dans NixTV (intent explicite vers tv.nextv.app)
     /** « chaine », « film », « episode » ou « match » (= [COL_KIND]). */

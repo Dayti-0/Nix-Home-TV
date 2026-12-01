@@ -112,6 +112,7 @@ class NixTvSource(private val ctx: Context) {
             val iStart = idx(NixTvContract.COL_START); val iEnd = idx(NixTvContract.COL_END)
             val iPos = idx(NixTvContract.COL_POSITION); val iDur = idx(NixTvContract.COL_DURATION)
             val iTarget = idx(NixTvContract.COL_TARGET)
+            val iPreview = idx(NixTvContract.COL_PREVIEW)
             if (iTitle < 0 || iTarget < 0) return emptyList()
             fun str(i: Int) = if (i >= 0 && !c.isNull(i)) c.getString(i).orEmpty().trim() else ""
             fun num(i: Int) = if (i >= 0 && !c.isNull(i)) try { c.getLong(i) } catch (_: Exception) { 0L } else 0L
@@ -127,10 +128,21 @@ class NixTvSource(private val ctx: Context) {
                     title = title, subtitle = str(iSub), description = str(iDesc), next = str(iNext),
                     image = safeImage(str(iImg)), backdrop = safeImage(str(iBack)),
                     startMs = num(iStart), endMs = num(iEnd), positionMs = num(iPos), durationMs = num(iDur),
-                    target = target,
+                    target = target, preview = safePreview(str(iPreview)),
                 )
             }
             return out
+        }
+
+        /**
+         * Aperçu vidéo accepté seulement s'il est servi par NixTV sur la télé elle-même
+         * (`http://127.0.0.1:port/…` ou `http://localhost:port/…`), sans `user:mdp@`.
+         */
+        fun safePreview(s: String): String {
+            if (s.isEmpty()) return ""
+            val u = try { Uri.parse(s) } catch (_: Exception) { return "" }
+            if (u.scheme != "http" || u.userInfo != null || u.port <= 0) return ""
+            return if (u.host == "127.0.0.1" || u.host == "localhost") s else ""
         }
 
         /**

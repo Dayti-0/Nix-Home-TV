@@ -44,6 +44,8 @@ class NixTvSourceTest {
         assertTrue(first.isChannel)
         assertTrue(first.image.startsWith("content://tv.nextv.app.launcher/"))
         assertEquals("episode", snap.resume[1].kind)
+        assertEquals(FakeNixProvider.PREVIEW_OK, snap.channels[0].preview)
+        assertEquals("", snap.channels[1].preview) // adresse du fournisseur : refusée
     }
 
     @Test fun parseSkipsRowsWithoutTitleOrTargetAndCapsRows() {
@@ -66,6 +68,16 @@ class NixTvSourceTest {
         assertEquals("https://exemple.org/l.png", NixTvSource.safeImage("https://exemple.org/l.png"))
         assertEquals("content://tv.nextv.app.launcher/image/logo/1",
             NixTvSource.safeImage("content://tv.nextv.app.launcher/image/logo/1"))
+    }
+
+    @Test fun onlyLocalPreviewsAreAccepted() {
+        assertEquals("http://127.0.0.1:8765/a?t=1", NixTvSource.safePreview("http://127.0.0.1:8765/a?t=1"))
+        assertEquals("http://localhost:9000/x", NixTvSource.safePreview("http://localhost:9000/x"))
+        assertEquals("", NixTvSource.safePreview("http://exemple.org:8080/live/u/p/1.ts"))
+        assertEquals("", NixTvSource.safePreview("http://u:p@127.0.0.1:8765/a"))
+        assertEquals("", NixTvSource.safePreview("https://127.0.0.1:8765/a"))
+        assertEquals("", NixTvSource.safePreview("http://127.0.0.1/a")) // port obligatoire
+        assertEquals("", NixTvSource.safePreview("http://127.0.0.1.exemple.org:80/a"))
     }
 
     @Test fun progressAndMetaLines() {

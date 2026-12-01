@@ -53,6 +53,8 @@ class Prefs(context: Context) {
     var nixRows by bool("nix_rows", true)
     /** Grand fond flouté tiré de l'élément sélectionné. */
     var heroBackdrop by bool("hero_backdrop", true)
+    /** Aperçu vidéo d'une chaîne favorite restée sélectionnée (contrat NixTV v2). */
+    var nixPreview by bool("nix_preview", true)
     /** Météo : ville choisie (vide = pas de météo) et dernière valeur reçue. */
     var weatherCity by str("weather_city", "")
     var weatherResolvedCity by str("weather_resolved", "")

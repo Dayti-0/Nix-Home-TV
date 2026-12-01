@@ -20,6 +20,8 @@ data class NixItem(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val target: String,
+    /** Aperçu vidéo local (contrat v2), ou "". */
+    val preview: String = "",
 ) {
     /** Clé stable pour les caches de cartes. */
     val key: String get() = "$kind:$target"

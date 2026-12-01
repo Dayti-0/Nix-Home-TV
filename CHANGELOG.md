@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3 — Aperçu vidéo des chaînes (2026-12-01)
+
+Code de version 103. Contrat NixTV version 2 (colonne `preview`), compatible avec la version 1.
+
+- **Aperçu vidéo** : une chaîne favorite restée sélectionnée 1,5 s se met à jouer dans la grande zone du haut, sans le son, en fondu sous les dégradés. Lecteur natif d’Android, libéré dès qu’on change de carte, qu’on ouvre une carte (avant de lancer NixTV), qu’un menu s’ouvre ou que l’accueil n’est plus affiché. Activé d’office, à couper dans Paramètres → NixTV.
+- Seules les adresses servies par NixTV sur la télé elle-même (`http://127.0.0.1:port/…`) sont lues ; le HTTP en clair n’est permis que vers `127.0.0.1` et `localhost`.
+- Sans colonne `preview`, rien ne change.
+
 ## 1.0.2 — Première version signée (2026-12-01)
 
 Code de version 102. Aucun changement d’interface.

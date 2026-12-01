@@ -21,6 +21,8 @@ fictifs.*
   « Reprendre » (affiches et avancement). Les données viennent de NixTV, en lecture seule :
   jamais d’adresse de flux ni d’identifiant ([contrat](docs/CONTRAT-NIXTV.md)). Sans NixTV, les
   rangées ne s’affichent pas.
+- **Aperçu vidéo** d’une chaîne favorite restée sélectionnée 1,5 s (sans le son, lecteur libéré dès
+  qu’on bouge ; à couper dans Paramètres → NixTV).
 - **Grand fond flouté** tiré de l’élément sélectionné, avec le titre et le programme en grand.
   Le flou est pré-calculé sur une image de 96×54 points : rien de lourd pour une Fire TV Stick Lite.
 - **Applis favorites**, toutes les applis, applis masquées, thèmes (dont « NixTV » par défaut),

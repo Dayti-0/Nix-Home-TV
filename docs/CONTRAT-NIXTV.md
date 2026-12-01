@@ -1,4 +1,4 @@
-# Contrat NixTV ↔ NixTV Home (version 1)
+# Contrat NixTV ↔ NixTV Home (version 2)
 
 NixTV Home (`tv.nixtv.launcher`) affiche en haut de l’accueil des rangées fournies par NixTV
 (`tv.nextv.app`) :
@@ -25,7 +25,7 @@ contenant `username=`, `password=`, `pass=` ou `token=`.
 
 | Adresse | Contenu |
 |---|---|
-| `content://tv.nextv.app.launcher/info` | 1 ligne : `version` (= 1). Facultative. |
+| `content://tv.nextv.app.launcher/info` | 1 ligne : `version` (= 2 avec l’aperçu vidéo, 1 sinon). Facultative. |
 | `content://tv.nextv.app.launcher/channels` | chaînes favorites (20 au plus) |
 | `content://tv.nextv.app.launcher/live` | matchs en direct ou à venir (20 au plus) |
 | `content://tv.nextv.app.launcher/resume` | films / épisodes commencés (20 au plus) |
@@ -49,6 +49,7 @@ Les autres sont facultatives.
 | `start_ms` / `end_ms` | long | horaires du programme | horaires du match | — |
 | `position_ms` / `duration_ms` | long | — | — | avancement |
 | `target` | texte | `chaine:1234` | `chaine:1234` | `film:987`, `episode:55` |
+| `preview` (v2) | texte | aperçu local `http://127.0.0.1:port/…?jeton` | — | — |
 
 `image` et `backdrop` contiennent de préférence une adresse
 `content://tv.nextv.app.launcher/image/…` servie par `openFile` à partir du cache d’images de
@@ -151,16 +152,21 @@ Test à prévoir côté NexTV : un test Robolectric qui enregistre le fournisseu
 les colonnes. Il vérifie aussi qu’aucune valeur ne contient `http://`, `username=`, `password=` ni
 l’hôte de la playlist.
 
-## Plus tard : aperçu vidéo au survol (désactivé d’office)
+## Version 2 : aperçu vidéo des chaînes (NixTV Home 1.0.3)
 
-Pas dans cette version : l’abonnement n’autorise qu’**une connexion à la fois**. Un aperçu
-couperait donc la lecture en cours sur une autre télé. Piste retenue pour plus tard :
+Chaque télé a son propre abonnement : l’aperçu est donc utile et **activé d’office**
+(Paramètres → NixTV → « Aperçu vidéo des chaînes » pour le couper).
 
-1. Option « Aperçu vidéo au survol », **désactivée par défaut**, avec un avertissement sur la
-   connexion unique.
-2. Le lanceur n’ouvre jamais le flux lui-même (il n’en connaît pas l’adresse). Il demande à NixTV
-   un aperçu, par exemple avec un `SurfaceView` partagé ou un service lié de NixTV
-   (`tv.nextv.app.PREVIEW`) qui reçoit la `Surface` et le `target`. NixTV joue alors le flux sans
-   le son, en basse définition, et le coupe dès que la sélection bouge ou que l’accueil se ferme.
-3. Démarrage seulement après 1,5 s sur la même carte, jamais sur une Fire TV à faible mémoire
-   (`isLowRamDevice`), et arrêt immédiat si NixTV signale qu’une lecture est déjà en cours.
+- NixTV remplit la colonne `preview` des **chaînes** avec une adresse servie par NixTV sur la télé
+  elle-même : `http://127.0.0.1:<port>/…` (ou `localhost`), avec un jeton court. **Jamais**
+  l’adresse du fournisseur. Le lanceur refuse toute autre adresse (autre hôte, https, `user:mdp@`,
+  port absent) et n’autorise le HTTP en clair que vers `127.0.0.1` et `localhost`.
+- Quand une chaîne favorite reste sélectionnée **1,5 s**, le lanceur lit cette adresse avec le
+  lecteur natif d’Android (MediaPlayer dans une TextureView), **sans le son**, dans la grande zone du
+  haut. L’image apparaît en fondu, sous les mêmes dégradés que la grande image.
+- **Arrêt immédiat et libération du lecteur** quand la sélection change de carte, quand une carte est
+  ouverte (avant de lancer NixTV : la connexion est libre), quand un menu s’ouvre ou quand l’accueil
+  n’est plus affiché. Une même chaîne redonnée par NixTV avec un nouveau jeton ne relance pas la
+  lecture.
+- En cas d’erreur de lecture, le bandeau garde simplement son image.
+- Sans colonne `preview` (NixTV en contrat v1) : rien ne change.

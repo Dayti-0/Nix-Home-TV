@@ -30,9 +30,12 @@ class HeroBackdrop(context: Context) : FrameLayout(context) {
     private var front = 0
     private var current: Bitmap? = null
     private val shade = Shade(context)
+    /** Aperçu vidéo d'une chaîne (au-dessus des images, sous les dégradés). */
+    val video = android.view.TextureView(context)
 
     init {
         layers.forEach { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
+        addView(video, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(shade, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         shade.visibility = View.GONE
     }
@@ -54,7 +57,7 @@ class HeroBackdrop(context: Context) : FrameLayout(context) {
         next.animate().cancel()
         next.setImageBitmap(b)
         next.alpha = 0f
-        bringChildToFront(next); bringChildToFront(shade)
+        bringChildToFront(next); bringChildToFront(video); bringChildToFront(shade)
         shade.visibility = View.VISIBLE
         shade.animate().cancel()
         if (durationMs <= 0L) {
@@ -66,6 +69,12 @@ class HeroBackdrop(context: Context) : FrameLayout(context) {
     }
 
     fun onThemeChanged() = shade.rebuild()
+
+    /** L'aperçu vidéo s'affiche : les dégradés doivent être là, même sans image dessous. */
+    fun videoShown() {
+        shade.animate().cancel()
+        shade.visibility = View.VISIBLE; shade.alpha = 1f
+    }
 
     /** Dégradés fixes : sombre à gauche (texte du haut) et en bas (rangées). */
     private class Shade(c: Context) : View(c) {

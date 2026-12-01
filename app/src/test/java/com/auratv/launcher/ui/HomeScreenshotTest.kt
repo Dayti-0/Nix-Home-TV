@@ -101,9 +101,15 @@ class HomeScreenshotTest {
         val focused = focused(a) as? TileCell
         assertNotNull("une carte doit avoir le focus", focused)
         assertEquals("la première chaîne a le focus", "Horizon", focused!!.media?.title)
+        // Aperçu de la chaîne sélectionnée depuis plus de 1,5 s : son adresse locale.
+        assertEquals(FakeNixProvider.PREVIEW_OK, a.previewUrl)
         capture(a, "accueil-chaines")
 
-        key(a, KeyEvent.KEYCODE_DPAD_RIGHT); key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
+        key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals("changer de carte arrête l'aperçu", null, a.previewUrl)
+        settle(1800)
+        assertEquals("adresse de fournisseur ignorée : pas d'aperçu", null, a.previewUrl)
+        key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
         capture(a, "accueil-chaine-sport")
 
         key(a, KeyEvent.KEYCODE_DPAD_DOWN)
@@ -130,7 +136,13 @@ class HomeScreenshotTest {
 
         // Un clic sur une chaîne ouvre NixTV sur cette chaîne.
         key(a, KeyEvent.KEYCODE_DPAD_UP); key(a, KeyEvent.KEYCODE_DPAD_UP); key(a, KeyEvent.KEYCODE_DPAD_UP)
+        repeat(6) { if ((focused(a) as TileCell).media?.title != "Horizon") key(a, KeyEvent.KEYCODE_DPAD_LEFT) }
+        assertEquals("Horizon", (focused(a) as TileCell).media?.title)
+        assertEquals("pas d'aperçu avant 1,5 s", null, a.previewUrl)
+        settle(1800)
+        assertEquals(FakeNixProvider.PREVIEW_OK, a.previewUrl)
         (focused(a) as TileCell).performClick()
+        assertEquals("ouvrir une chaîne libère d'abord la connexion", null, a.previewUrl)
         val started = shadowOf(a).nextStartedActivity
         assertEquals(NixTvContract.PACKAGE, started.component?.packageName ?: started.`package`)
         assertTrue(started.getStringExtra(NixTvContract.EXTRA_OPEN_TARGET)!!.startsWith("chaine:"))

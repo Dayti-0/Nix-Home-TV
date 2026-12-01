@@ -110,6 +110,9 @@ class MainActivity : Activity() {
     private val nixCells = HashMap<String, TileCell>()
     private var heroItem: com.auratv.launcher.nixtv.NixItem? = null
     private var backdropKey = ""
+    private val preview by lazy { PreviewPlayer(heroBackdrop.video).also { it.onShown = { heroBackdrop.videoShown() } } }
+    private var previewKey = ""
+    private var homeVisible = false
     private var recentsToken = 0
 
     private var consumedShortcut = KeyEvent.KEYCODE_UNKNOWN
@@ -292,6 +295,7 @@ class MainActivity : Activity() {
         Bg.main.removeCallbacks(keepLight) // back on Home within a few seconds: leave everything as it was
         if (kidsHome != null) return
         clockTicker.start()
+        homeVisible = true
         nixSource.start(nixListener)
         refreshWeather()
         // A locked panel kept open for button setup closes if nobody returns within the setup window.
@@ -320,6 +324,8 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        homeVisible = false
+        stopPreview()
         if (prefs.keepTvLight) Bg.main.postDelayed(keepLight, 4_000)
         pin.dismiss()
         clockTicker.stop()
@@ -379,6 +385,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        stopPreview()
         repo.removeListener(appsListener)
         // Bg.main outlives the activity: a pending hourly tick would keep this instance alive after recreate().
         Bg.main.removeCallbacks(greetingTick)
@@ -768,6 +775,47 @@ class MainActivity : Activity() {
         refreshHeroDetails()
         updateGlow(cell)
         scheduleBackdrop(cell)
+        schedulePreview(item)
+    }
+
+    // ---- aperçu vidéo des chaînes (contrat NixTV v2)
+
+    private var pendingPreview: com.auratv.launcher.nixtv.NixItem? = null
+    private val previewRunnable = Runnable {
+        val item = pendingPreview ?: return@Runnable
+        if (!canPreview(item)) return@Runnable
+        previewKey = item.key
+        preview.onFailed = { previewKey = "" }
+        preview.start(item.preview)
+    }
+
+    private fun canPreview(item: com.auratv.launcher.nixtv.NixItem?) = item != null && item.isChannel &&
+        item.preview.isNotEmpty() && prefs.nixPreview && prefs.heroBackdrop && !prefs.homeGrid &&
+        homeVisible && overlays.isEmpty() && kidsHome == null && !family.active
+
+    /**
+     * Une chaîne favorite qui reste sélectionnée 1,5 s lance son aperçu (sans le son) ; toute
+     * autre sélection l'arrête tout de suite. La même chaîne redonnée par NixTV (nouveau jeton)
+     * ne relance pas la lecture.
+     */
+    private fun schedulePreview(item: com.auratv.launcher.nixtv.NixItem?) {
+        Bg.main.removeCallbacks(previewRunnable)
+        if (item != null && item.key == previewKey && preview.isPlaying) return
+        stopPreview()
+        if (!canPreview(item)) return
+        pendingPreview = item
+        Bg.main.postDelayed(previewRunnable, PREVIEW_DELAY_MS)
+    }
+
+    /** Arrêt immédiat et libération du lecteur (NixTV n'a qu'une connexion par abonnement). */
+    /** Adresse de l'aperçu en cours ou en attente de surface (tests). */
+    internal val previewUrl: String? get() = if (::heroBackdrop.isInitialized) preview.currentUrl else null
+
+    fun stopPreview() {
+        Bg.main.removeCallbacks(previewRunnable)
+        pendingPreview = null
+        previewKey = ""
+        if (::heroBackdrop.isInitialized) preview.stop()
     }
 
     /** Ligne d'infos, résumé et avancement du bandeau (aussi rappelé chaque minute). */
@@ -903,6 +951,7 @@ class MainActivity : Activity() {
 
     private fun openNix(item: com.auratv.launcher.nixtv.NixItem) {
         if (family.active) return
+        stopPreview() // avant d'ouvrir NixTV : la connexion doit être libre
         if (com.auratv.launcher.nixtv.NixTvLauncher.open(this, item)) prefs.lastLaunchedKey = "nix:${item.key}"
         else toast("NixTV n’est pas disponible")
     }
@@ -1406,6 +1455,7 @@ class MainActivity : Activity() {
 
     fun openOverlay(o: Overlay) {
         if (family.active) return
+        stopPreview()
         if (overlays.isEmpty()) {
             lastHomeFocus = currentFocus
             homeLayer.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
@@ -1799,6 +1849,8 @@ class MainActivity : Activity() {
         private const val REQ_IMPORT = 11
         private const val REQ_HOME_ROLE = 9
         private const val HOME_PROMPT_DELAY_MS = 1_500L
+        /** Une chaîne doit rester sélectionnée ce temps-là avant que son aperçu démarre. */
+        const val PREVIEW_DELAY_MS = 1_500L
         private const val SETUP_RETURN_MS = 120_000L
         const val WIFI_NAME_HEADING = "Afficher le nom de votre Wi-Fi ?"
         const val WIFI_NAME_MESSAGE = "Android demande l’autorisation de localisation avant qu’une appli puisse lire le nom de " +
