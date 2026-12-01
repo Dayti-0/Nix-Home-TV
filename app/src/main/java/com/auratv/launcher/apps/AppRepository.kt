@@ -126,6 +126,16 @@ class AppRepository(private val ctx: Context, private val prefs: Prefs) {
         if (changed || !prefs.favoritesSeeded) listeners.toList().forEach { it.onAppsChanged(result) }
     }
 
+    /**
+     * Libellé de l'activité, sauf s'il ne fait qu'entourer le nom de l'appli
+     * (« ATV SmartTube Bridge » contient « SmartTube ») : le nom court gagne alors.
+     */
+    private fun bestLabel(activity: String, app: String): String = when {
+        activity.isEmpty() -> app
+        app.isNotEmpty() && app.length < activity.length && activity.contains(app, ignoreCase = true) -> app
+        else -> activity
+    }
+
     private fun scan(allowed: Set<String>?): List<AppEntry> {
         val pm = ctx.packageManager
         val byPkg = LinkedHashMap<String, AppEntry>()
@@ -141,7 +151,8 @@ class AppRepository(private val ctx: Context, private val prefs: Prefs) {
             byPkg[pkg] = AppEntry(
                 packageName = pkg,
                 className = ai.name,
-                label = AppEntry.displayLabel(pkg, ri.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }),
+                label = AppEntry.displayLabel(pkg, bestLabel(ri.loadLabel(pm)?.toString()?.trim().orEmpty(),
+                    try { appInfo.loadLabel(pm)?.toString()?.trim().orEmpty() } catch (_: Exception) { "" }).ifEmpty { pkg }),
                 leanback = isLean,
                 system = system,
                 installedAt = pi?.firstInstallTime ?: 0L,

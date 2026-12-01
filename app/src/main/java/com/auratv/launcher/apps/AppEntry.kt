@@ -22,7 +22,16 @@ data class AppEntry(
     companion object {
         // This TCL firmware spells the package name "sourcemananger".
         fun displayLabel(pkg: String, label: String): String =
-            if (pkg == "com.tcl.sourcemananger") "Entrées TV" else label
+            if (pkg == "com.tcl.sourcemananger") "Entrées TV" else shortName(label)
+
+        private val NOISE_PREFIX = Regex("^(ATV|Android TV)\\s+", RegexOption.IGNORE_CASE)
+        private val NOISE_SUFFIX = Regex("\\s*(\\(Android TV\\)|[-–:]\\s*Android TV|(for|pour) Android TV|Bridge)$", RegexOption.IGNORE_CASE)
+
+        /** Nom court pour le grand titre : « ATV SmartTube Bridge » → « SmartTube ». */
+        fun shortName(label: String): String {
+            val s = label.replace(NOISE_PREFIX, "").replace(NOISE_SUFFIX, "").trim()
+            return s.ifEmpty { label }
+        }
 
         fun parse(line: String): AppEntry? {
             val p = line.split('\t')

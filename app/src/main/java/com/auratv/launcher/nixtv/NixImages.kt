@@ -21,11 +21,11 @@ import java.util.concurrent.Executors
  */
 class NixImages(private val ctx: Context) {
 
-    private val lowRam = (ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.let {
+    val lowRam = (ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.let {
         it.isLowRamDevice || it.memoryClass <= 128
     } ?: true
 
-    private val memory = object : LruCache<String, Bitmap>(if (lowRam) 2 * 1024 * 1024 else 6 * 1024 * 1024) {
+    private val memory = object : LruCache<String, Bitmap>(if (lowRam) 2 * 1024 * 1024 else 12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private val pending = HashMap<String, MutableList<(Bitmap?) -> Unit>>()

@@ -52,7 +52,8 @@ Les autres sont facultatives.
 
 `image` et `backdrop` contiennent de préférence une adresse
 `content://tv.nextv.app.launcher/image/…` servie par `openFile` à partir du cache d’images de
-NixTV. Une adresse `https://` publique est aussi acceptée : le lanceur la télécharge et la garde
+NixTV. Depuis NixTV Home 1.0.1, `backdrop` est affichée **nette**, en grand en haut à droite (image
+16:9, idéalement 1280×720 ou plus) ; sans elle, l’image est floutée. Une adresse `https://` publique est aussi acceptée : le lanceur la télécharge et la garde
 7 jours en cache.
 
 ## Changements

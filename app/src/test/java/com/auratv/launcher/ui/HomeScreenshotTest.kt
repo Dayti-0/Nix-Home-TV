@@ -113,6 +113,11 @@ class HomeScreenshotTest {
         key(a, KeyEvent.KEYCODE_DPAD_DOWN)
         assertEquals("film", (focused(a) as TileCell).media?.kind)
         capture(a, "accueil-reprendre")
+        // Premier film : grande image nette (backdrop) au lieu du flou.
+        key(a, KeyEvent.KEYCODE_DPAD_LEFT); key(a, KeyEvent.KEYCODE_DPAD_LEFT)
+        assertEquals("Nuit Polaire", (focused(a) as TileCell).media?.title)
+        capture(a, "accueil-grande-image")
+        key(a, KeyEvent.KEYCODE_DPAD_RIGHT); key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
 
         key(a, KeyEvent.KEYCODE_DPAD_DOWN)
         assertTrue("rangée des applis", (focused(a) as TileCell).media == null)

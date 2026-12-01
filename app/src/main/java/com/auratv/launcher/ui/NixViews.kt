@@ -25,7 +25,7 @@ import java.util.Calendar
  */
 class HeroBackdrop(context: Context) : FrameLayout(context) {
     private val layers = Array(2) {
-        ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY; alpha = 0f }
+        ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
     }
     private var front = 0
     private var current: Bitmap? = null
@@ -75,8 +75,8 @@ class HeroBackdrop(context: Context) : FrameLayout(context) {
             if (w == 0f) return
             val s = Style.theme.shade
             left.shader = LinearGradient(0f, 0f, w, 0f,
-                intArrayOf(Style.withAlpha(s, 235), Style.withAlpha(s, 150), Style.withAlpha(s, 40)),
-                floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+                intArrayOf(Style.withAlpha(s, 245), Style.withAlpha(s, 205), Style.withAlpha(s, 70), Style.withAlpha(s, 0)),
+                floatArrayOf(0f, 0.32f, 0.62f, 1f), Shader.TileMode.CLAMP)
             bottom.shader = LinearGradient(0f, h * 0.35f, 0f, h,
                 intArrayOf(Color.TRANSPARENT, Style.withAlpha(s, 200), Style.withAlpha(s, 250)),
                 floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
@@ -244,7 +244,8 @@ class NixCardArt(private val view: TileView, val item: NixItem) {
             val parts = ArrayList<String>()
             when {
                 item.isChannel -> {
-                    parts += item.title
+                    // Sans programme, le grand titre est déjà le nom de la chaîne : pas de répétition.
+                    if (item.subtitle.isNotEmpty()) parts += item.title
                     if (item.startMs > 0 && item.endMs > 0) parts += "${hhmm(item.startMs)} – ${hhmm(item.endMs)}"
                     item.minutesLeft(now)?.let { parts += "encore ${duration(it)}" }
                 }
@@ -266,7 +267,8 @@ class NixCardArt(private val view: TileView, val item: NixItem) {
 
         /** Texte sous la carte. */
         fun caption(item: NixItem): String = when {
-            item.isChannel -> item.subtitle.ifEmpty { item.title }
+            // Sans programme : le nom seulement si la carte n'a pas de logo… qui l'affiche déjà en grand.
+            item.isChannel -> item.subtitle
             else -> ""
         }
     }

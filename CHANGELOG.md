@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1 — Grande image et finitions (2026-12-01)
+
+Code de version 101. Contrat NixTV inchangé (version 1).
+
+- **Grande image nette** : quand NixTV fournit `backdrop` (image TMDB), elle s’affiche en grand en haut à droite, fondue vers la gauche et vers le bas, avec un fondu enchaîné doux d’une carte à l’autre. Elle est décodée à la taille de l’écran (la moitié sur une télé à peu de mémoire, comme la Fire TV Stick Lite). Sans `backdrop`, le fond flou reste.
+- Le résumé (`description`) tient sur 3 lignes sous le titre.
+- Une chaîne sans programme ne répète plus son nom sous le grand titre ni sous sa carte.
+- Noms d’applis plus courts dans le grand titre : « ATV SmartTube Bridge » devient « SmartTube » (le nom de l’appli l’emporte quand le libellé de l’activité ne fait que l’entourer).
+
 ## 1.0.0 — NixTV Home (2026-11-30)
 
 Code de version 100. Premier lanceur NixTV, dérivé de GlowHome TV 0.8.1.

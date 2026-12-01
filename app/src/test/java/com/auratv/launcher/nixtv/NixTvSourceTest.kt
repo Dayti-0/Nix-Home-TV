@@ -33,7 +33,8 @@ class NixTvSourceTest {
     @Test fun readsTheThreeRowsFromTheProvider() {
         Robolectric.setupContentProvider(FakeNixProvider::class.java, NixTvContract.AUTHORITY)
         val snap = NixTvSource.read(ctx.contentResolver)
-        assertEquals(FakeNixProvider.CHANNELS.size, snap.channels.size) // la ligne sans cible est ignorée
+        assertEquals(FakeNixProvider.CHANNELS.size + 1, snap.channels.size) // la ligne sans cible est ignorée
+        assertTrue(snap.resume[0].backdrop.startsWith("content://tv.nextv.app.launcher/image/backdrop/"))
         assertEquals(FakeNixProvider.MOVIES.size, snap.resume.size)
         assertEquals(2, snap.live.size)
         val first = snap.channels.first()
@@ -77,6 +78,13 @@ class NixTvSourceTest {
         val film = NixItem(2, "film", "Nuit Polaire", positionMs = 30 * 60_000, durationMs = 102 * 60_000, target = "f")
         assertEquals("reste 1 h 12", NixCardArt.metaLine(film, now))
         assertNull(NixItem(3, "chaine", "X", target = "t").progress(now))
+        // Chaîne sans programme : le nom n'est pas répété sous le grand titre ni sous la carte.
+        val bare = NixItem(4, "chaine", "Les Dessins", target = "c4")
+        assertEquals("Les Dessins", NixCardArt.heroTitle(bare))
+        assertEquals("", NixCardArt.metaLine(bare, now))
+        assertEquals("", NixCardArt.caption(bare))
+        assertEquals("SmartTube", com.auratv.launcher.apps.AppEntry.shortName("ATV SmartTube Bridge"))
+        assertEquals("Kodi", com.auratv.launcher.apps.AppEntry.shortName("Kodi"))
     }
 
     @Test fun openIntentTargetsNixTvWithOpaqueId() {

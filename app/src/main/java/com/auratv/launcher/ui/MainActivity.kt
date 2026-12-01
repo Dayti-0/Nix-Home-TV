@@ -639,7 +639,7 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
         heroDesc = TextView(this).apply {
-            sizeDp(14f); typeface = Style.REGULAR; maxLines = 2; setLineSpacing(0f, 1.15f)
+            sizeDp(14f); typeface = Style.REGULAR; maxLines = 3; setLineSpacing(0f, 1.15f)
             ellipsize = android.text.TextUtils.TruncateAt.END
             visibility = View.GONE
         }
@@ -808,7 +808,7 @@ class MainActivity : Activity() {
         val key = item?.let { "nix:${it.key}:${it.backdrop.ifEmpty { it.image }}" } ?: "app:${cellKey(cell)}"
         if (key == backdropKey) return
         backdropKey = key
-        BlurCache.get(key)?.let { heroBackdrop.show(it, Style.dur(450)); return }
+        if (item == null || item.backdrop.isEmpty()) BlurCache.get(key)?.let { heroBackdrop.show(it, Style.dur(450)); return }
         fun blurAndShow(src: android.graphics.Bitmap?, logo: Boolean) {
             if (src == null) { if (backdropKey == key) heroBackdrop.show(null, Style.dur(300)); return }
             Bg.decode.execute {
@@ -820,8 +820,16 @@ class MainActivity : Activity() {
             }
         }
         if (item != null && item.backdrop.isNotEmpty()) {
-            val now = nixImages.get(item.backdrop, 320, 180, true) { b -> if (backdropKey == key) blurAndShow(b ?: cell.tile.bitmap, false) }
-            if (now != null) blurAndShow(now, false)
+            // Grande image nette (style plateforme), à la taille de l'écran (moitié sur une télé
+            // à peu de mémoire) ; si elle ne vient pas, retour au fond flou de l'affiche / du logo.
+            val dm = resources.displayMetrics
+            val div = if (nixImages.lowRam) 2 else 1
+            fun showSharp(b: android.graphics.Bitmap?) {
+                if (backdropKey != key || isDestroyed) return
+                if (b != null) heroBackdrop.show(b, Style.dur(550))
+                else blurAndShow(nixArt(cell)?.image, logo = item.isChannel || item.isMatch)
+            }
+            nixImages.get(item.backdrop, dm.widthPixels / div, dm.heightPixels / div, true) { showSharp(it) }?.let { showSharp(it) }
         } else if (item != null) {
             blurAndShow(nixArt(cell)?.image, logo = item.isChannel || item.isMatch)
         } else {

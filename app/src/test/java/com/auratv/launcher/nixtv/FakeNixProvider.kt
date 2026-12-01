@@ -34,13 +34,16 @@ class FakeNixProvider : ContentProvider() {
                     addRow(arrayOf<Any?>(i + 1L, c.KIND_CHANNEL, ch[0], ch[1], ch[2], ch[3], img("logo", i),
                         now - (12 + i * 9) * min, now + (35 + i * 7) * min, "chaine:${100 + i}"))
                 }
+                // Chaîne sans programme ni logo : son nom ne doit apparaître qu'une fois.
+                addRow(arrayOf<Any?>(50L, c.KIND_CHANNEL, "Dessins animés 24/24", "", "", "", "", 0L, 0L, "chaine:150"))
                 // Ligne invalide (pas de cible) : doit être ignorée.
                 addRow(arrayOf<Any?>(99L, c.KIND_CHANNEL, "Sans cible", "", "", "", "", 0L, 0L, ""))
             }
             c.PATH_RESUME -> MatrixCursor(arrayOf(c.COL_ID, c.COL_KIND, c.COL_TITLE, c.COL_SUBTITLE, c.COL_DESCRIPTION,
-                c.COL_IMAGE, c.COL_POSITION, c.COL_DURATION, c.COL_TARGET)).apply {
+                c.COL_IMAGE, c.COL_BACKDROP, c.COL_POSITION, c.COL_DURATION, c.COL_TARGET)).apply {
                 MOVIES.forEachIndexed { i, m ->
-                    addRow(arrayOf<Any?>(i + 1L, m[0], m[1], m[2], m[3], img("poster", i),
+                    // Grande image (style TMDB) pour les deux premiers films seulement : les autres gardent le flou.
+                    addRow(arrayOf<Any?>(i + 1L, m[0], m[1], m[2], m[3], img("poster", i), if (i < 2) img("backdrop", i) else null,
                         (20 + i * 17) * min, (95 + i * 10) * min, "${m[0]}:${500 + i}"))
                 }
             }
@@ -62,7 +65,9 @@ class FakeNixProvider : ContentProvider() {
         if (seg.size < 3 || seg[0] != "image") return null
         val i = seg[2].toInt()
         val f = File(context!!.cacheDir, "fake-${seg[1]}-$i.png")
-        if (!f.exists()) f.outputStream().use { (if (seg[1] == "logo") logo(i) else poster(i)).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (!f.exists()) f.outputStream().use {
+            when (seg[1]) { "logo" -> logo(i); "backdrop" -> scene(i); else -> poster(i) }.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
         return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
@@ -104,6 +109,26 @@ class FakeNixProvider : ContentProvider() {
             val name = CHANNELS[i % CHANNELS.size][0]
             val sigle = name.split(' ').joinToString("") { it.take(1) }.take(3).let { if (it.length == 1) name.take(3) else it }
             c.drawText(sigle.uppercase(), 120f, 79f, p)
+            return b
+        }
+
+        /** Grande image fictive 16:9 : ciel, soleil et collines. */
+        fun scene(i: Int): Bitmap {
+            val w = 1280; val h = 720
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(b)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            val (sky, ground) = if (i == 0) Color.rgb(28, 60, 120) to Color.rgb(8, 20, 40) else Color.rgb(230, 120, 60) to Color.rgb(60, 30, 50)
+            p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), sky, Color.rgb(250, 200, 150), Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+            p.shader = null
+            p.color = Color.argb(230, 255, 240, 200); c.drawCircle(w * 0.72f, h * 0.38f, 70f, p)
+            p.color = ground
+            val path = android.graphics.Path().apply {
+                moveTo(0f, h * 0.7f); quadTo(w * 0.3f, h * 0.5f, w * 0.55f, h * 0.68f); quadTo(w * 0.8f, h * 0.82f, w.toFloat(), h * 0.6f)
+                lineTo(w.toFloat(), h.toFloat()); lineTo(0f, h.toFloat()); close()
+            }
+            c.drawPath(path, p)
             return b
         }
 
