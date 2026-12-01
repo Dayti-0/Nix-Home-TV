@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.7 — Aperçu vidéo sur Android 15 (2026-12-01)
+
+Code de version 107. Contrat NixTV version 2.1 (compatible 2 et 1).
+
+- **Aperçu vidéo réparé sur Android 15** : le lanceur se lie au service d’aperçu de NixTV (`tv.nextv.app.PREVIEW`) avant de lire l’aperçu, pour que le système ne gèle pas NixTV, et le délie dès que l’aperçu s’arrête.
+- Rond de chargement discret pendant la mise en route ; sans image au bout de 8 s, l’aperçu est abandonné sans message.
+- Sans ce service (NixTV plus ancien), lecture directe comme en 1.0.3.
+
 ## 1.0.6 — Touche Accueil : plus d’écran vide (2026-12-01)
 
 Code de version 106. Contrat NixTV inchangé (version 2).

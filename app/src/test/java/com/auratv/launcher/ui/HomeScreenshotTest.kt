@@ -101,12 +101,16 @@ class HomeScreenshotTest {
         val focused = focused(a) as? TileCell
         assertNotNull("une carte doit avoir le focus", focused)
         assertEquals("la première chaîne a le focus", "Horizon", focused!!.media?.title)
-        // Aperçu de la chaîne sélectionnée depuis plus de 1,5 s : son adresse locale.
+        // Aperçu de la chaîne sélectionnée depuis plus de 1,5 s : son adresse locale, avec le
+        // service d'aperçu de NixTV lié (contrat v2.1 : sinon Android 15 gèle NixTV).
         assertEquals(FakeNixProvider.PREVIEW_OK, a.previewUrl)
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        assertEquals(1, app.boundServiceConnections.size)
         capture(a, "accueil-chaines")
 
         key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
         assertEquals("changer de carte arrête l'aperçu", null, a.previewUrl)
+        assertEquals("et délie le service de NixTV", 0, app.boundServiceConnections.size)
         settle(1800)
         assertEquals("adresse de fournisseur ignorée : pas d'aperçu", null, a.previewUrl)
         key(a, KeyEvent.KEYCODE_DPAD_RIGHT)

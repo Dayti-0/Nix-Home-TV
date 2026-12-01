@@ -109,7 +109,12 @@ class MainActivity : Activity() {
     private val nixCells = HashMap<String, TileCell>()
     private var heroItem: com.auratv.launcher.nixtv.NixItem? = null
     private var backdropKey = ""
-    private val preview by lazy { PreviewPlayer(heroBackdrop.video).also { it.onShown = { heroBackdrop.videoShown() } } }
+    private val preview by lazy {
+        PreviewPlayer(heroBackdrop.video).also {
+            it.onShown = { heroBackdrop.videoShown() }
+            it.onLoading = { on -> heroBackdrop.setLoading(on) }
+        }
+    }
     private var previewKey = ""
     private var homeVisible = false
     /** Accueil au premier plan (entre onResume et onPause) : les animations n'ont de sens qu'alors. */

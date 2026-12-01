@@ -32,12 +32,22 @@ class HeroBackdrop(context: Context) : FrameLayout(context) {
     private val shade = Shade(context)
     /** Aperçu vidéo d'une chaîne (au-dessus des images, sous les dégradés). */
     val video = android.view.TextureView(context)
+    /** Rond de chargement discret pendant la mise en route de l'aperçu. */
+    private val spinner = android.widget.ProgressBar(context).apply {
+        isIndeterminate = true
+        indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.argb(200, 255, 255, 255))
+        visibility = View.GONE
+    }
 
     init {
         layers.forEach { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
         addView(video, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(shade, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         shade.visibility = View.GONE
+        // En haut à droite, là où l'image de l'aperçu va apparaître.
+        addView(spinner, LayoutParams(30.dp, 30.dp, android.view.Gravity.TOP or android.view.Gravity.END).apply {
+            rightMargin = 200.dp; topMargin = 150.dp
+        })
     }
 
     val hasImage get() = current != null
@@ -57,7 +67,7 @@ class HeroBackdrop(context: Context) : FrameLayout(context) {
         next.animate().cancel()
         next.setImageBitmap(b)
         next.alpha = 0f
-        bringChildToFront(next); bringChildToFront(video); bringChildToFront(shade)
+        bringChildToFront(next); bringChildToFront(video); bringChildToFront(shade); bringChildToFront(spinner)
         shade.visibility = View.VISIBLE
         shade.animate().cancel()
         if (durationMs <= 0L) {
@@ -69,6 +79,11 @@ class HeroBackdrop(context: Context) : FrameLayout(context) {
     }
 
     fun onThemeChanged() = shade.rebuild()
+
+    fun setLoading(on: Boolean) {
+        spinner.visibility = if (on) View.VISIBLE else View.GONE
+        if (on) { spinner.alpha = 0f; spinner.animate().alpha(1f).setStartDelay(250).setDuration(Style.dur(200)).start() }
+    }
 
     /** L'aperçu vidéo s'affiche : les dégradés doivent être là, même sans image dessous. */
     fun videoShown() {

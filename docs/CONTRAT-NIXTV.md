@@ -1,4 +1,4 @@
-# Contrat NixTV ↔ NixTV Home (version 2)
+# Contrat NixTV ↔ NixTV Home (version 2.1)
 
 NixTV Home (`tv.nixtv.launcher`) affiche en haut de l’accueil des rangées fournies par NixTV
 (`tv.nextv.app`) :
@@ -170,3 +170,20 @@ Chaque télé a son propre abonnement : l’aperçu est donc utile et **activé 
   lecture.
 - En cas d’erreur de lecture, le bandeau garde simplement son image.
 - Sans colonne `preview` (NixTV en contrat v1) : rien ne change.
+
+### Version 2.1 : service d'aperçu (NixTV Home 1.0.7)
+
+Sur Android 15, le système gèle NixTV dès qu'il passe en arrière-plan : son relais local ne
+répond plus et l'aperçu reste noir. Avant de lire `preview`, le lanceur **se lie donc au service
+d'aperçu de NixTV** :
+
+- intent : action `tv.nextv.app.PREVIEW`, paquet `tv.nextv.app` (service
+  `tv.nextv.launcher.PreviewService`, exporté) ;
+- liaison `BIND_AUTO_CREATE | BIND_IMPORTANT` juste avant l'aperçu ; la lecture ne commence
+  qu'une fois le service connecté ;
+- **déliaison** dès que l'aperçu s'arrête (changement de carte, ouverture d'une carte, menu,
+  accueil masqué), ou si le service se déconnecte ;
+- un rond de chargement discret s'affiche pendant la mise en route ; si aucune image n'arrive en
+  **8 s**, l'aperçu est abandonné sans message ;
+- si le service n'existe pas (NixTV en contrat v2), le lanceur tente la lecture directe comme
+  avant.

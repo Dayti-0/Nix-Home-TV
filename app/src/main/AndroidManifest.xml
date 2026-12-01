@@ -62,6 +62,10 @@
         </intent>
         <!-- NixTV (appli IPTV) : lire ses rangées (fournisseur en lecture seule) et l'ouvrir sur une chaîne. -->
         <package android:name="tv.nextv.app" />
+        <!-- Contrat v2.1 : service d'aperçu vidéo de NixTV (lié pendant l'aperçu seulement). -->
+        <intent>
+            <action android:name="tv.nextv.app.PREVIEW" />
+        </intent>
         <provider android:authorities="tv.nextv.app.launcher" />
     </queries>
 
