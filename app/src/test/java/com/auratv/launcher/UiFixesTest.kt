@@ -49,10 +49,11 @@ class UiFixesTest {
         assertTrue(FocusSpec.glowAlpha(lightCard = true) < 1f)
     }
 
-    @Test fun noBumpWhenAnimationsAreOff() {
+    @Test fun noEdgeBumpAnywhere() {
+        // NixTV Home : ◀ sur la première carte (▶ sur la dernière) ne fait rien, sans secousse.
         assertFalse(FocusSpec.bumpEnabled(0f))
-        assertTrue(FocusSpec.bumpEnabled(0.6f))
-        assertTrue(FocusSpec.bumpEnabled(1f))
+        assertFalse(FocusSpec.bumpEnabled(0.6f))
+        assertFalse(FocusSpec.bumpEnabled(1f))
     }
 
     /** Focus animations must go through Style.dur (scaled, and 0 when animations are off). */

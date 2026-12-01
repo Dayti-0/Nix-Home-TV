@@ -15,8 +15,8 @@ android {
         // the primary target (Fire TV Stick 4K, Fire OS 6) is API 25.
         minSdk = 22
         targetSdk = 34
-        versionCode = 104
-        versionName = "1.0.4"
+        versionCode = 105
+        versionName = "1.0.5"
         // Fire TV Stick 4K is armeabi-v7a, but there is no native code, so the APK is ABI-neutral.
     }
 

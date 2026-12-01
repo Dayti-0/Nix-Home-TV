@@ -170,6 +170,13 @@ class HomeScreenshotTest {
         assertTrue("rangée Applications amenée à l'écran", loc[1] in 0 until a.window.decorView.height - home.height)
         capture(a, "accueil-touche-accueil")
 
+        // ◀ sur la première carte : rien ne bouge (ni focus, ni secousse de la vignette).
+        a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT))
+        home.focusSearch(View.FOCUS_LEFT)
+        settle(100)
+        assertTrue(home.isFocused)
+        assertEquals(0f, home.tile.translationX, 0f)
+
         // Ouvrir NixTV depuis une chaîne puis revenir par Retour (pas de nouvel intent) : même carte.
         key(a, KeyEvent.KEYCODE_DPAD_UP)
         val before = (focused(a) as TileCell).media?.title

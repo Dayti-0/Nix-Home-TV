@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 — Plus de secousse en bout de rangée (2026-12-01)
+
+Code de version 105. Contrat NixTV inchangé (version 2).
+
+- ◀ sur la première carte d’une rangée (ou ▶ sur la dernière) ne fait plus « trembler » la vignette : la touche ne fait simplement rien. Valable partout : rangées, grille, mode enfants et déplacement d’une appli.
+
 ## 1.0.4 — Touche Accueil et haut d’écran épuré (2026-12-01)
 
 Code de version 104. Contrat NixTV inchangé (version 2).

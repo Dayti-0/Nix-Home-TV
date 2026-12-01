@@ -38,6 +38,10 @@ object FocusSpec {
     /** Mean luma (0–1) above which a card counts as light. */
     const val LIGHT_CARD_LUMA = 0.72f
 
-    /** The end-of-row bump is motion for its own sake: none when animations are off. */
-    fun bumpEnabled(animFactor: Float): Boolean = animFactor > 0f
+    /**
+     * Secousse en bout de rangée (◀ sur la première carte, ▶ sur la dernière) : supprimée partout
+     * dans NixTV Home (rangées, grille, mode enfants, déplacement). La touche ne fait simplement rien.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun bumpEnabled(animFactor: Float): Boolean = false
 }
