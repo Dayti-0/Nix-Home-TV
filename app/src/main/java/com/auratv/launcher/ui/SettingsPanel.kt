@@ -680,7 +680,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         items += Action(if (fire) "Réglages Fire TV" else "Réglages de la télé", "Réseau, image, son, applis…", icon = R.drawable.ic_system) { activity.openSystemSettings() }
         if (fire) items += Nav("Touche Accueil", { homeButtonSummary() }) { push(homeButtonPage()) }
         else items += Action("Faire de NixTV Home l’écran d’accueil",
-            if (DefaultHome.isAuraHome(ctx)) "C’est fait : la touche Accueil ouvre NixTV Home" else "Pour que la touche Accueil ouvre NixTV Home") { activity.offerDefaultHome() }
+            if (DefaultHome.isAuraHome(ctx)) "C’est fait : la touche Accueil ouvre NixTV Home" else "Pour que la touche Accueil ouvre NixTV Home") { activity.homePrompt.offer() }
         items += Toggle("Garder la télé légère", "Libère les images en cache quand vous quittez l’accueil.",
             { p.keepTvLight }, { p.keepTvLight = it })
         items += Toggle("Mises à jour automatiques", "Au démarrage de la télé, installe la dernière version publiée",
@@ -699,9 +699,9 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     private fun backupPage(export: Boolean) = Page(if (export) "Sauvegarder les réglages" else "Restaurer une sauvegarde") {
         buildList {
-            val picker = activity.backupDocumentIntent(export)
+            val picker = activity.backup.documentIntent(export)
             if (picker != null) add(Action("Choisir un emplacement", "Clés USB ou partages réseau proposés par le sélecteur de fichiers") {
-                activity.pickBackupDocument(picker, export)
+                activity.backup.pickDocument(picker, export)
             })
             val drives = com.auratv.launcher.settings.BackupFiles.usbFiles(ctx, export)
             if (picker == null && drives.isEmpty())
@@ -710,11 +710,11 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                 val volume = file.path.substringBefore("/Android/")
                 add(Action("Clé USB · $volume", if (export) "Débranchez la clé avant une remise à zéro." else file.name) {
                     if (export && file.exists()) activity.openOverlay(ConfirmOverlay(activity, "Remplacer la sauvegarde USB ?",
-                        file.path, listOf("Remplacer" to { activity.transferBackup(file, true) }, "Annuler" to {})))
-                    else activity.transferBackup(file, export)
+                        file.path, listOf("Remplacer" to { activity.backup.transfer(file, true) }, "Annuler" to {})))
+                    else activity.backup.transfer(file, export)
                 })
             }
-            add(Action("Cette télé", activity.backupFile().path) { activity.transferBackup(activity.backupFile(), export) })
+            add(Action("Cette télé", activity.backup.backupFile().path) { activity.backup.transfer(activity.backup.backupFile(), export) })
             if (export) add(Info("Avant une remise à zéro, gardez une copie sur une clé ou un partage réseau.", ""))
         }
     }
@@ -742,7 +742,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         val items = ArrayList<Item>()
         if (!HomeRedirect.isFireOs(ctx)) {
             items += Info("Cet appareil permet de choisir NixTV Home comme appli d’accueil directement.", "")
-            items += Action("Faire de NixTV Home l’écran d’accueil") { activity.offerDefaultHome() }
+            items += Action("Faire de NixTV Home l’écran d’accueil") { activity.homePrompt.offer() }
             return@Page items
         }
         val hijack = HomeRedirect.installedHijack(ctx)

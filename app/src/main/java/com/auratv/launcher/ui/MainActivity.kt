@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
@@ -29,8 +28,6 @@ import com.auratv.launcher.apps.AppEntry
 import com.auratv.launcher.apps.AppOrdering
 import com.auratv.launcher.apps.AppRepository
 import com.auratv.launcher.apps.RecentApps
-import com.auratv.launcher.redirect.DefaultHome
-import com.auratv.launcher.redirect.DefaultHomePolicy
 import com.auratv.launcher.redirect.HomeRedirect
 import com.auratv.launcher.apps.TileCache
 import com.auratv.launcher.settings.Prefs
@@ -40,15 +37,13 @@ import com.auratv.launcher.util.sizeDp
 import com.auratv.launcher.wallpaper.WallpaperCatalog
 import com.auratv.launcher.wallpaper.WallpaperController
 import com.auratv.launcher.wallpaper.WallpaperView
-import com.auratv.launcher.settings.BackupFiles
 import com.auratv.launcher.update.AutoUpdate
-import org.json.JSONObject
-import java.io.File
 
 class MainActivity : Activity() {
 
     val family by lazy { com.auratv.launcher.settings.FamilySettings(this) }
     val pin by lazy { FamilyPin(this, family) }
+    internal val backup = BackupFlow(this)
     private var kidsHome: KidsHome? = null
 
     lateinit var prefs: Prefs
@@ -104,14 +99,8 @@ class MainActivity : Activity() {
     private var nix = com.auratv.launcher.nixtv.NixSnapshot.EMPTY
     private val nixCells = HashMap<String, TileCell>()
     private var heroItem: com.auratv.launcher.nixtv.NixItem? = null
-    private var backdropKey = ""
-    private val preview by lazy {
-        PreviewPlayer(heroBackdrop.video).also {
-            it.onShown = { heroBackdrop.videoShown() }
-            it.onLoading = { on -> heroBackdrop.setLoading(on) }
-        }
-    }
-    private var previewKey = ""
+    /** Backdrop and channel preview behind the title (normal Home only, not kids mode). */
+    private var hero: NixHero? = null
     private var homeVisible = false
     /** Accueil au premier plan (entre onResume et onPause) : les animations n'ont de sens qu'alors. */
     private var homeResumed = false
@@ -121,6 +110,8 @@ class MainActivity : Activity() {
     private var setupLeftAt = 0L
     private val remoteSetup get() = (overlays.lastOrNull() as? SettingsPanel)?.remoteButtons
     private val overlays = ArrayList<Overlay>()
+    /** The overlay on top (settings, a menu…), or null on plain Home. */
+    internal val topOverlay: Overlay? get() = overlays.lastOrNull()
     private var lastHomeFocus: View? = null
     private val cellCache = HashMap<String, TileCell>()
     private var cellSizeKey = ""
@@ -129,7 +120,6 @@ class MainActivity : Activity() {
     private var favAllAppsCell: TileCell? = null
     private var favEntries: List<AppEntry> = emptyList()
     private var moveKey: String? = null
-    private var pendingPermission: (() -> Unit)? = null
     private val descriptions = HashMap<String, String>()
     private val thumbs = object : LruCache<String, Bitmap>(3 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -193,6 +183,9 @@ class MainActivity : Activity() {
         val trace = com.auratv.launcher.util.StartupTrace
         trace.mark("activity")
         setContentView(buildViews())
+        hero = NixHero(this, heroBackdrop,
+            previewAllowed = { homeVisible && overlays.isEmpty() && kidsHome == null && !family.active },
+            keyOf = ::cellKey)
         trace.mark("views")
         wallpaper = WallpaperController(wallpaperView, prefs, WallpaperCatalog(this), wallpaperCallbacks)
         wallpaper.refresh(animate = false)
@@ -218,78 +211,19 @@ class MainActivity : Activity() {
         HomeRedirect.apply(this, prefs)
         noteRedirectArrival(intent)
         if (intent.action == Intent.ACTION_ALL_APPS) handleShortcut(RemoteKeys.APPS, true) else resumeButtonSetup(intent)
-        // First start: offer to make Aura the Home app, once Home has drawn and settled.
-        Bg.main.postDelayed(homePrompt, HOME_PROMPT_DELAY_MS)
+        // First start: offer to make NixTV Home the Home app, once Home has drawn and settled.
+        homePrompt.scheduleFirstStart()
     }
 
     // =====================================================================
-    // "Faire de NixTV Home l’écran d’accueil" (first start, and Settings → System)
+    // "Faire de NixTV Home l’écran d’accueil" (see HomePrompt)
     // =====================================================================
 
-    private var homePromptTries = 0
-    /** The prompt is waiting for Aura's window to get focus back (e.g. from a permission dialog). */
-    private var homePromptPending = false
-
-    private val homePrompt = Runnable { maybeOfferDefaultHome() }
-
-    /**
-     * A system Home step (role dialog, Home settings, chooser) was started and Aura hasn't checked the
-     * outcome yet. Kept in prefs: Android starts a new Aura activity when Aura becomes the Home app.
-     */
-    private var homeStepStarted: Boolean
-        get() = prefs.sp.getBoolean("home_step_started", false)
-        set(v) { prefs.sp.edit().putBoolean("home_step_started", v).apply() }
+    internal val homePrompt = HomePrompt(this)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus || kidsHome != null) return
-        if (homePromptPending) {
-            homePromptPending = false
-            Bg.main.postDelayed(homePrompt, 800)
-        }
-        // Back from the system step. (Aura is singleTask, so onActivityResult isn't reliable: check directly.)
-        if (homeStepStarted) {
-            homeStepStarted = false
-            val home = DefaultHome.isAuraHome(this)
-            Log.i(TAG, "home step finished, GlowHome is Home: $home")
-            if (home) toast("NixTV Home est maintenant votre écran d’accueil")
-            (overlays.lastOrNull() as? SettingsPanel)?.reload()
-        }
-    }
-
-    private fun maybeOfferDefaultHome() {
-        if (isFinishing || isDestroyed || family.active || family.lockSettings || prefs.homePromptAnswered) return
-        // Another window (a permission dialog) is in front: ask once it is gone.
-        if (!hasWindowFocus()) { homePromptPending = true; return }
-        // One of Aura's own overlays is open: try again shortly.
-        if (overlays.isNotEmpty()) {
-            if (++homePromptTries < 150) Bg.main.postDelayed(homePrompt, 2_000)
-            return
-        }
-        val route = DefaultHome.route(this)
-        Log.i(TAG, "home prompt: route $route")
-        if (DefaultHomePolicy.shouldPromptOnStart(prefs.homePromptAnswered, route)) offerDefaultHome(route, firstStart = true)
-    }
-
-    /** Explains and starts the best way this TV allows to make Aura the Home app. */
-    fun offerDefaultHome(route: DefaultHomePolicy.Route = DefaultHome.route(this), firstStart: Boolean = false) {
-        val p = DefaultHomePolicy.prompt(route)
-        val choices = ArrayList<Pair<String, () -> Unit>>()
-        p.goLabel?.let { label -> choices += label to { goDefaultHome(route) } }
-        choices += (if (p.goLabel == null) "OK" else "Plus tard") to {}
-        // Any answer (a choice or Back) counts: the first-start prompt is never shown again.
-        openOverlay(ConfirmOverlay(this, p.heading, p.message, choices,
-            onDismissed = { if (firstStart) prefs.homePromptAnswered = true }))
-    }
-
-    private fun goDefaultHome(route: DefaultHomePolicy.Route) {
-        if (route == DefaultHomePolicy.Route.FIRE_TV) {
-            withSettingsAccess { SettingsPanel(this).also { openOverlay(it); it.openHomeButton() } }
-        } else if (DefaultHome.start(this, route, REQ_HOME_ROLE)) {
-            homeStepStarted = true
-        } else {
-            offerDefaultHome(DefaultHomePolicy.Route.COMPUTER)
-        }
+        if (hasFocus && kidsHome == null) homePrompt.onWindowFocused()
     }
 
     override fun onResume() {
@@ -407,8 +341,8 @@ class MainActivity : Activity() {
         repo.removeListener(appsListener)
         // Bg.main outlives the activity: a pending hourly tick would keep this instance alive after recreate().
         Bg.main.removeCallbacks(keepLight)
-        Bg.main.removeCallbacks(homePrompt)
-        Bg.main.removeCallbacks(backdropRunnable)
+        homePrompt.cancel()
+        hero?.release()
         super.onDestroy()
     }
 
@@ -764,49 +698,15 @@ class MainActivity : Activity() {
         }
         refreshHeroDetails()
         updateGlow(cell)
-        scheduleBackdrop(cell)
-        schedulePreview(item)
-    }
-
-    // ---- aperçu vidéo des chaînes (contrat NixTV v2)
-
-    private var pendingPreview: com.auratv.launcher.nixtv.NixItem? = null
-    private val previewRunnable = Runnable {
-        val item = pendingPreview ?: return@Runnable
-        if (!canPreview(item)) return@Runnable
-        previewKey = item.key
-        preview.onFailed = { previewKey = "" }
-        preview.start(item.preview)
-    }
-
-    private fun canPreview(item: com.auratv.launcher.nixtv.NixItem?) = item != null && item.isChannel &&
-        item.preview.isNotEmpty() && prefs.nixPreview && prefs.heroBackdrop &&
-        homeVisible && overlays.isEmpty() && kidsHome == null && !family.active
-
-    /**
-     * Une chaîne favorite qui reste sélectionnée 1,5 s lance son aperçu (sans le son) ; toute
-     * autre sélection l'arrête tout de suite. La même chaîne redonnée par NixTV (nouveau jeton)
-     * ne relance pas la lecture.
-     */
-    private fun schedulePreview(item: com.auratv.launcher.nixtv.NixItem?) {
-        Bg.main.removeCallbacks(previewRunnable)
-        if (item != null && item.key == previewKey && preview.isPlaying) return
-        stopPreview()
-        if (!canPreview(item)) return
-        pendingPreview = item
-        Bg.main.postDelayed(previewRunnable, PREVIEW_DELAY_MS)
+        hero?.scheduleBackdrop(cell)
+        hero?.schedulePreview(item)
     }
 
     /** Adresse de l'aperçu en cours ou en attente de surface (tests). */
-    internal val previewUrl: String? get() = if (::heroBackdrop.isInitialized) preview.currentUrl else null
+    internal val previewUrl: String? get() = hero?.previewUrl
 
-    /** Arrêt immédiat et libération du lecteur (NixTV n'a qu'une connexion par abonnement). */
-    fun stopPreview() {
-        Bg.main.removeCallbacks(previewRunnable)
-        pendingPreview = null
-        previewKey = ""
-        if (::heroBackdrop.isInitialized) preview.stop()
-    }
+    /** Arrêt immédiat de l'aperçu vidéo (NixTV n'a qu'une connexion par abonnement). */
+    fun stopPreview() { hero?.stopPreview() }
 
     /** Ligne d'infos, résumé et avancement du bandeau (aussi rappelé chaque minute). */
     private fun refreshHeroDetails() {
@@ -827,55 +727,6 @@ class MainActivity : Activity() {
         heroProgress.visibility = if (p != null) View.VISIBLE else View.GONE
         if (p != null) heroProgress.progress = p
     }
-
-    // ---- grand fond flouté
-
-    private var pendingBackdrop: TileCell? = null
-    private val backdropRunnable = Runnable { pendingBackdrop?.let { applyBackdrop(it) } }
-
-    /** Le fond change quand la sélection se pose (pas à chaque carte traversée en rafale). */
-    private fun scheduleBackdrop(cell: TileCell) {
-        pendingBackdrop = cell
-        Bg.main.removeCallbacks(backdropRunnable)
-        Bg.main.postDelayed(backdropRunnable, if (heroBackdrop.hasImage) 140 else 0)
-    }
-
-    private fun applyBackdrop(cell: TileCell) {
-        if (!prefs.heroBackdrop) { heroBackdrop.show(null, 0); return }
-        val item = cell.media
-        val key = item?.let { "nix:${it.key}:${it.backdrop.ifEmpty { it.image }}" } ?: "app:${cellKey(cell)}"
-        if (key == backdropKey) return
-        backdropKey = key
-        if (item == null || item.backdrop.isEmpty()) BlurCache.get(key)?.let { heroBackdrop.show(it, Style.dur(450)); return }
-        fun blurAndShow(src: android.graphics.Bitmap?, logo: Boolean) {
-            if (src == null) { if (backdropKey == key) heroBackdrop.show(null, Style.dur(300)); return }
-            Bg.decode.execute {
-                val b = com.auratv.launcher.nixtv.SoftBlur.of(src, zoomLogo = logo)
-                Bg.main.post {
-                    if (b != null) BlurCache.put(key, b)
-                    if (backdropKey == key && !isDestroyed) heroBackdrop.show(b, Style.dur(450))
-                }
-            }
-        }
-        if (item != null && item.backdrop.isNotEmpty()) {
-            // Grande image nette (style plateforme), à la taille de l'écran (moitié sur une télé
-            // à peu de mémoire) ; si elle ne vient pas, retour au fond flou de l'affiche / du logo.
-            val dm = resources.displayMetrics
-            val div = if (nixImages.lowRam) 2 else 1
-            fun showSharp(b: android.graphics.Bitmap?) {
-                if (backdropKey != key || isDestroyed) return
-                if (b != null) heroBackdrop.show(b, Style.dur(550))
-                else blurAndShow(nixArt(cell)?.image, logo = item.isChannel || item.isMatch)
-            }
-            nixImages.get(item.backdrop, dm.widthPixels / div, dm.heightPixels / div, true) { showSharp(it) }?.let { showSharp(it) }
-        } else if (item != null) {
-            blurAndShow(nixArt(cell)?.image, logo = item.isChannel || item.isMatch)
-        } else {
-            blurAndShow(cell.tile.bitmap, logo = false)
-        }
-    }
-
-    private fun nixArt(cell: TileCell): NixCardArt? = cell.nixArt
 
     // ---- rangées NixTV
 
@@ -932,7 +783,7 @@ class MainActivity : Activity() {
             c.label.text = NixCardArt.caption(item)
             c.tile.painter = art::draw
             val img = item.image
-            if (img.isNotEmpty()) nixImages.get(img, w, h, opaque = item.isVod) { b -> if (c.media === item) { art.image = b; if (c.isFocused) scheduleBackdrop(c) } }
+            if (img.isNotEmpty()) nixImages.get(img, w, h, opaque = item.isVod) { b -> if (c.media === item) { art.image = b; if (c.isFocused) hero?.scheduleBackdrop(c) } }
                 ?.let { art.image = it }
         }
         return c
@@ -1445,7 +1296,7 @@ class MainActivity : Activity() {
         wallpaperView.frozen = overlays.any { it.coversWallpaper }
     }
 
-    private fun withSettingsAccess(action: () -> Unit) {
+    internal fun withSettingsAccess(action: () -> Unit) {
         if (family.active) return
         if (family.lockSettings && overlays.none { it is SettingsPanel }) pin.verify(action) else action()
     }
@@ -1625,106 +1476,17 @@ class MainActivity : Activity() {
     }
 
     // =====================================================================
-    // Permissions, backup
+    // Permissions, backup (see BackupFlow), reset
     // =====================================================================
 
-    /** Only the settings backup in /sdcard/AuraTV needs storage access, on Android 9 and older. */
-    private fun storagePermissions() = arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-
-    private fun hasStorage(): Boolean = Build.VERSION.SDK_INT < 23 ||
-        storagePermissions().all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-
-    fun withStoragePermission(then: () -> Unit) {
-        if (hasStorage()) { then(); return }
-        pendingPermission = then
-        if (Build.VERSION.SDK_INT >= 23) requestPermissions(storagePermissions(), REQ_STORAGE)
-    }
-
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        if (requestCode == REQ_WIFI_NAME) { updateWifiChip(); return }
-        if (requestCode != REQ_STORAGE) return
-        val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-        val p = pendingPermission
-        pendingPermission = null
-        if (ok) p?.invoke() else toast("L’accès au stockage est nécessaire pour la sauvegarde")
-    }
-
-    fun backupFile(): File {
-        if (Build.VERSION.SDK_INT <= 28) {
-            @Suppress("DEPRECATION")
-            return File(File(Environment.getExternalStorageDirectory(), "AuraTV"), "aura-backup.json")
-        }
-        return File(getExternalFilesDir(null) ?: filesDir, "aura-backup.json")
-    }
-
-    fun transferBackup(file: File, export: Boolean) {
-        val transfer = {
-            if (export) writeBackup(file.path) { BackupFiles.write(file, it) }
-            else readBackup { android.util.AtomicFile(file).openRead().use(BackupFiles::read) }
-        }
-        if (file == backupFile() && Build.VERSION.SDK_INT <= 28) withStoragePermission(transfer)
-        else transfer()
-    }
-
-    fun backupDocumentIntent(export: Boolean): Intent? {
-        val intent = Intent(if (export) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE)
-        if (export) {
-            intent.type = "application/json"
-            intent.putExtra(Intent.EXTRA_TITLE, BackupFiles.NAME)
-        } else intent.type = "*/*"
-        val handlers = packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
-            .map { it.activityInfo.packageName }.distinct().filterNot { it == "com.google.android.tv.frameworkpackagestubs" }
-        if (handlers.isEmpty()) return null
-        return if (handlers.size == 1) intent.setPackage(handlers.first()) else intent
-    }
-
-    fun pickBackupDocument(intent: Intent, export: Boolean) {
-        try {
-            startActivityForResult(intent, if (export) REQ_EXPORT else REQ_IMPORT)
-        } catch (_: RuntimeException) { toast("Sélecteur de fichiers indisponible. Utilisez une clé USB branchée.") }
+        if (requestCode == REQ_WIFI_NAME) updateWifiChip() else backup.onPermissionResult(requestCode, grantResults)
     }
 
     @Deprecated("Android activity result callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK || requestCode !in setOf(REQ_EXPORT, REQ_IMPORT) || family.active) return
-        val uri = data?.data?.takeIf { it.scheme == "content" } ?: return
-        if (requestCode == REQ_EXPORT) writeBackup("selected file") { json ->
-            val output = contentResolver.openOutputStream(uri, "wt") ?: error("Impossible d’ouvrir le fichier")
-            output.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-        } else withSettingsAccess {
-            readBackup { contentResolver.openInputStream(uri)?.use(BackupFiles::read) ?: error("Impossible d’ouvrir le fichier") }
-        }
-    }
-
-    private fun writeBackup(destination: String, write: (String) -> Unit) {
-        val json = prefs.toJson().toString(2)
-        Bg.apps.execute {
-            val result = runCatching { write(json) }
-            Bg.main.post { toast(if (result.isSuccess) "Enregistré dans $destination" else "Échec de la sauvegarde : ${result.exceptionOrNull()?.message}") }
-        }
-    }
-
-    private fun readBackup(read: () -> JSONObject) {
-        Bg.apps.execute {
-            val result = runCatching { read() }
-            Bg.main.post {
-                if (isFinishing || isDestroyed || family.active) return@post
-                try {
-                    val json = result.getOrThrow()
-                    require(json.optString("format") == "aura-tv-backup" && json.has("values")) { "Sauvegarde NixTV Home invalide" }
-                    openOverlay(ConfirmOverlay(this, "Restaurer les réglages ?", "Remplacer les réglages actuels du lanceur par cette sauvegarde ?",
-                        listOf("Restaurer" to {
-                            try {
-                                val count = prefs.restoreJson(json)
-                                reloadEverything()
-                                toast("$count réglages restaurés")
-                            } catch (e: Exception) { toast(e.message ?: "Sauvegarde invalide") }
-                        }, "Annuler" to {})))
-                } catch (e: Exception) { toast(e.message ?: "Impossible de lire la sauvegarde") }
-            }
-        }
+        backup.onActivityResult(requestCode, resultCode, data)
     }
 
     fun resetAll() {
@@ -1736,7 +1498,7 @@ class MainActivity : Activity() {
         toast("NixTV Home a été réinitialisé")
     }
 
-    private fun reloadEverything() {
+    internal fun reloadEverything() {
         while (overlays.isNotEmpty()) closeOverlay(overlays.last(), animate = false)
         cellSizeKey = ""
         applyAppearance()
@@ -1751,14 +1513,7 @@ class MainActivity : Activity() {
     companion object {
         private const val TAG = "Aura"
         private const val IDLE_MOTION_PAUSE_MS = 45_000L
-        private const val REQ_STORAGE = 7
         private const val REQ_WIFI_NAME = 8
-        private const val REQ_EXPORT = 10
-        private const val REQ_IMPORT = 11
-        private const val REQ_HOME_ROLE = 9
-        private const val HOME_PROMPT_DELAY_MS = 1_500L
-        /** Une chaîne doit rester sélectionnée ce temps-là avant que son aperçu démarre. */
-        const val PREVIEW_DELAY_MS = 1_500L
         private const val SETUP_RETURN_MS = 120_000L
         const val WIFI_NAME_HEADING = "Afficher le nom de votre Wi-Fi ?"
         const val WIFI_NAME_MESSAGE = "Android demande l’autorisation de localisation avant qu’une appli puisse lire le nom de " +
