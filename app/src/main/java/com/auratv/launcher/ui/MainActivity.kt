@@ -112,6 +112,8 @@ class MainActivity : Activity() {
     private val preview by lazy { PreviewPlayer(heroBackdrop.video).also { it.onShown = { heroBackdrop.videoShown() } } }
     private var previewKey = ""
     private var homeVisible = false
+    /** Accueil au premier plan (entre onResume et onPause) : les animations n'ont de sens qu'alors. */
+    private var homeResumed = false
     private var recentsToken = 0
 
     private var consumedShortcut = KeyEvent.KEYCODE_UNKNOWN
@@ -287,6 +289,16 @@ class MainActivity : Activity() {
         } else {
             offerDefaultHome(DefaultHomePolicy.Route.COMPUTER)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        homeResumed = true
+    }
+
+    override fun onPause() {
+        homeResumed = false
+        super.onPause()
     }
 
     override fun onStart() {
@@ -771,7 +783,9 @@ class MainActivity : Activity() {
         val name = if (item != null) NixCardArt.heroTitle(item) else cell.entry?.label ?: cell.contentDescription?.toString() ?: return
         if (heroTitle.text != name) {
             heroTitle.text = name
-            if (Style.animFactor > 0f) {
+            heroBlock.animate().cancel()
+            heroBlock.alpha = 1f; heroBlock.translationY = 0f
+            if (Style.animFactor > 0f && homeResumed) {
                 heroBlock.alpha = 0.25f
                 heroBlock.translationY = 6f.dp
                 heroBlock.animate().alpha(1f).translationY(0f).setDuration(Style.dur(220)).setInterpolator(Style.easeOut).start()
@@ -1252,18 +1266,37 @@ class MainActivity : Activity() {
      * La rangée sélectionnée monte juste sous le bandeau (son titre à la place de la première
      * rangée) ; celles du dessus s'effacent pour ne jamais passer sous le grand titre.
      */
-    private fun ensureRowVisible(row: HomeRow) {
+    private fun ensureRowVisible(row: HomeRow, waitLayout: Boolean = true) {
+        // Rangées tout juste reconstruites (retour sur l'accueil, touche Accueil) : les positions ne
+        // sont valables qu'après la mise en page ; on attend celle-ci au lieu de calculer à faux.
+        if (waitLayout && (column.isLayoutRequested || !column.isLaidOut)) {
+            column.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, orr: Int, ob: Int) {
+                    column.removeOnLayoutChangeListener(this)
+                    // Positions à jour ici (le drapeau « mise en page demandée » n'est effacé qu'après).
+                    ensureRowVisible(row, waitLayout = false)
+                }
+            })
+            return
+        }
         val first = visibleRows().firstOrNull() ?: return
         fun anchorOf(r: HomeRow): View = rowTop(r).takeIf { it.visibility == View.VISIBLE } ?: if (r === favRow) dock else r
         val anchor = anchorOf(row)
         val firstAnchor = anchorOf(first)
         val target = (firstAnchor.top - anchor.top).toFloat().coerceAtMost(0f)
+        // Accueil caché (touche Accueil reçue avant l'affichage) : valeurs posées tout de suite.
+        val animate = homeResumed && Style.animFactor > 0f
         val d = Style.dur(FocusSpec.SCROLL_MS)
-        if (target != column.translationY) column.animate().translationY(target).setDuration(d).setInterpolator(Style.easeOut).start()
+        // Toujours relancer l'animation : une animation précédente (vers une autre rangée) pouvait
+        // continuer et finir à transparent quand la valeur actuelle égalait déjà la cible.
+        column.animate().cancel()
+        if (animate) column.animate().translationY(target).setDuration(d).setInterpolator(Style.easeOut).start()
+        else column.translationY = target
         for (i in 0 until column.childCount) {
             val v = column.getChildAt(i)
             val a = if (v.top < anchor.top) 0f else 1f
-            if (v.alpha != a) v.animate().alpha(a).setDuration(d).start()
+            v.animate().cancel()
+            if (animate && v.alpha != a) v.animate().alpha(a).setDuration(d).start() else v.alpha = a
         }
     }
 

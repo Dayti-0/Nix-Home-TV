@@ -189,6 +189,54 @@ class HomeScreenshotTest {
         controller.pause().stop().destroy()
     }
 
+    /** La vue et tous ses parents sont opaques, et elle est dans l'écran. */
+    private fun assertReallyVisible(a: MainActivity, v: View) {
+        var cur: View? = v
+        while (cur != null) {
+            assertEquals("opacité de ${cur.javaClass.simpleName}", 1f, cur.alpha, 0.001f)
+            assertEquals(View.VISIBLE, cur.visibility)
+            cur = cur.parent as? View
+        }
+        val loc = IntArray(2); v.getLocationInWindow(loc)
+        assertTrue("dans l'écran (y=${loc[1]})", loc[1] >= 0 && loc[1] + v.height <= a.window.decorView.height)
+    }
+
+    @Test fun homeKeyWhileStoppedOrShownNeverLeavesAnEmptyScreen() {
+        tvMode()
+        Robolectric.setupContentProvider(FakeNixProvider::class.java, NixTvContract.AUTHORITY)
+        installApp(NixTvContract.PACKAGE, "NixTV")
+        listOf("org.exemple.films" to "Films Plus", "org.exemple.musique" to "Musique").forEach { (p, l) -> installApp(p, l) }
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(3000)
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+
+        // 1. Accueil depuis une autre appli : lanceur arrêté, puis redémarré avec l'intent Accueil.
+        key(a, KeyEvent.KEYCODE_DPAD_DOWN)
+        controller.pause().stop()
+        settle(300)
+        controller.restart().start()
+        controller.newIntent(homeIntent)
+        controller.resume()
+        settle(1200)
+        var f = focused(a) as TileCell
+        assertEquals("NixTV", f.entry?.label)
+        assertReallyVisible(a, f)
+        capture(a, "accueil-apres-touche-accueil")
+
+        // 2. Accueil alors que le lanceur est affiché, juste après d'autres changements de sélection
+        //    (animations encore en cours) : rien ne doit finir transparent.
+        a.focusTop()
+        controller.newIntent(homeIntent)
+        a.focusTop()
+        controller.newIntent(homeIntent)
+        settle(1200)
+        f = focused(a) as TileCell
+        assertEquals("NixTV", f.entry?.label)
+        assertReallyVisible(a, f)
+        controller.pause().stop().destroy()
+    }
+
     @Test fun homeWithoutNixTvHasNoNixRows() {
         tvMode()
         listOf("org.exemple.films" to "Films Plus", "org.exemple.musique" to "Musique").forEach { (p, l) -> installApp(p, l) }

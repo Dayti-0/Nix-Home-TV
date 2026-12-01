@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.6 — Touche Accueil : plus d’écran vide (2026-12-01)
+
+Code de version 106. Contrat NixTV inchangé (version 2).
+
+- Correction : un appui sur Accueil pouvait afficher un écran vide (l’accueil n’apparaissait qu’au second appui). Quand la touche arrivait alors que le lanceur était caché, le défilement vers « Applications » était calculé avant la mise en page des rangées et laissait la rangée hors de l’écran ; et une animation de fondu déjà lancée pouvait finir transparente. Le défilement attend désormais la mise en page, les valeurs sont posées tout de suite quand l’accueil n’est pas affiché, et chaque animation remplace la précédente.
+- Test ajouté : touche Accueil reçue lanceur arrêté puis affiché, et en rafale ; la carte sélectionnée et tous ses parents restent opaques et dans l’écran.
+
 ## 1.0.5 — Plus de secousse en bout de rangée (2026-12-01)
 
 Code de version 105. Contrat NixTV inchangé (version 2).
