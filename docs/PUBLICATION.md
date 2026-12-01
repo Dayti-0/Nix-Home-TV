@@ -6,6 +6,11 @@
 3. Pousser la branche `release/vX.Y.Z`. Le workflow « Publication » lance les tests, construit
    l’APK et crée la version GitHub `vX.Y.Z` avec `NixTVHome-X.Y.Z.apk` et son `.sha256`.
 
+Attention : depuis la 1.0.8, les télés installent d’elles-mêmes la dernière version publiée (au
+démarrage, puis toutes les 6 h ; GitHub `releases/latest`, donc jamais une version préliminaire).
+Ne publier qu’une version testée. Les noms `NixTVHome-X.Y.Z.apk` et `.sha256` sont attendus tels
+quels par la mise à jour automatique.
+
 ## Clé de signature (à faire une fois)
 
 Android n’installe une mise à jour que si elle est signée avec **la même clé**. Tant que les
