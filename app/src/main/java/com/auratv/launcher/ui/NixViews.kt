@@ -143,6 +143,11 @@ class NixCardArt(private val view: TileView, val item: NixItem) {
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val r = RectF()
     private val src = Rect()
+    /** Shaders depend only on the card's size and colour: built once, not on every minute's redraw. */
+    private var bgShader: Shader? = null
+    private var bgFor = ""
+    private var veilShader: Shader? = null
+    private var veilFor = 0f
 
     /** Couleur stable tirée du nom quand il n'y a pas de logo (chaque chaîne garde la sienne). */
     private fun fallbackTint(): Int {
@@ -161,10 +166,15 @@ class NixCardArt(private val view: TileView, val item: NixItem) {
     }
 
     private fun gradient(c: Canvas, w: Float, h: Float, base: Int) {
-        val hsv = FloatArray(3); Color.colorToHSV(base, hsv)
-        val top = Color.HSVToColor(floatArrayOf(hsv[0], (hsv[1] * 0.9f).coerceAtMost(0.8f), 0.42f))
-        val bot = Color.HSVToColor(floatArrayOf(hsv[0], (hsv[1] * 0.9f).coerceAtMost(0.8f), 0.16f))
-        fill.shader = LinearGradient(0f, 0f, w * 0.3f, h, top, bot, Shader.TileMode.CLAMP)
+        val key = "$w:$h:$base"
+        if (key != bgFor) {
+            val hsv = FloatArray(3); Color.colorToHSV(base, hsv)
+            val top = Color.HSVToColor(floatArrayOf(hsv[0], (hsv[1] * 0.9f).coerceAtMost(0.8f), 0.42f))
+            val bot = Color.HSVToColor(floatArrayOf(hsv[0], (hsv[1] * 0.9f).coerceAtMost(0.8f), 0.16f))
+            bgShader = LinearGradient(0f, 0f, w * 0.3f, h, top, bot, Shader.TileMode.CLAMP)
+            bgFor = key
+        }
+        fill.shader = bgShader
         c.drawRect(0f, 0f, w, h, fill)
         fill.shader = null
     }
@@ -196,7 +206,11 @@ class NixCardArt(private val view: TileView, val item: NixItem) {
             centered(c, item.title, w, h, w * 0.11f)
         }
         // Voile en bas : la barre d'avancement reste visible sur une affiche claire.
-        fill.shader = LinearGradient(0f, h * 0.7f, 0f, h, Color.TRANSPARENT, Color.argb(190, 0, 0, 0), Shader.TileMode.CLAMP)
+        if (veilFor != h) {
+            veilShader = LinearGradient(0f, h * 0.7f, 0f, h, Color.TRANSPARENT, Color.argb(190, 0, 0, 0), Shader.TileMode.CLAMP)
+            veilFor = h
+        }
+        fill.shader = veilShader
         c.drawRect(0f, h * 0.7f, w, h, fill)
         fill.shader = null
     }

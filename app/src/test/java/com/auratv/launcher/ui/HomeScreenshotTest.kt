@@ -208,6 +208,15 @@ class HomeScreenshotTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun focusGlowFadesOutBeforeItsEdges() {
+        com.auratv.launcher.util.Dp.init(ctx)
+        val b = TileCell.glowDrawable(340, 190).bitmap
+        val border = (0 until b.width).flatMap { x -> listOf(b.getPixel(x, 0), b.getPixel(x, b.height - 1)) } +
+            (0 until b.height).flatMap { y -> listOf(b.getPixel(0, y), b.getPixel(b.width - 1, y)) }
+        assertTrue("bords transparents : le halo ne peut pas être coupé net", border.all { android.graphics.Color.alpha(it) == 0 })
+        assertTrue("halo visible autour de la carte", android.graphics.Color.alpha(b.getPixel(b.width / 2, b.height / 2)) > 60)
+    }
+
     @Test fun rebindingNixRowsKeepsTheSameCards() {
         tvMode()
         Robolectric.setupContentProvider(FakeNixProvider::class.java, NixTvContract.AUTHORITY)
