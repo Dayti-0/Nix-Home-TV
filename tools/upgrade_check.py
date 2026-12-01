@@ -4,7 +4,7 @@ In-place upgrade check (release builds), EMULATOR ONLY, rootable userdebug image
 files). Installs --old, applies custom settings, then `adb install -r` --new over it and verifies the
 app identity, preferences, BootReceiver state and Home.
 
-    tools/upgrade_check.py --serial emulator-5556 --old dist/GlowHomeTV-0.3.2.apk --new dist/GlowHomeTV-0.3.3.apk --out /tmp/aura-upgrade
+    tools/upgrade_check.py --serial emulator-5556 --old dist/NixTVHome-1.0.8.apk --new dist/NixTVHome-1.0.9.apk --out /tmp/aura-upgrade
 """
 import argparse
 import os
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from resource_check import Dev, PKG, PREFS, TILES, set_pref, tiles  # noqa: E402
 
 CUSTOM = [("string", "theme", "warm"), ("int", "accent", "3"), ("int", "clock_format", "2"),
-          ("int", "ui_anim", "2"), ("int", "icon_size", "2"), ("boolean", "motion_cinematic", "false")]
+          ("int", "ui_anim", "2"), ("int", "icon_size", "2"), ("boolean", "apps_row", "true")]
 TRANSIENT = ("known_apps", "wp_last_change", "redirect_log", "launch_history")
 
 
