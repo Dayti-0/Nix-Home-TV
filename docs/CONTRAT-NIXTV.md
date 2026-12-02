@@ -67,8 +67,11 @@ context.contentResolver.notifyChange(Uri.parse("content://tv.nextv.app.launcher"
 ```
 
 Le lanceur regroupe les notifications rapprochées (400 ms) et relit les trois rangées. Il n’écoute
-que quand l’accueil est affiché. L’avancement des programmes est recalculé chaque minute sans
-relire NixTV.
+que quand l’accueil est affiché, et relit tout à chaque retour sur l’accueil. L’avancement des
+programmes est recalculé chaque minute sans relire NixTV ; à la fin d’un programme ou d’un match
+affiché (`end_ms` passé), le lanceur relit lui-même NixTV (depuis NixTV Home 1.0.12). NixTV n’a
+donc pas besoin de prévenir à chaque changement de programme, ce qu’Android l’empêche souvent de
+faire quand il est gelé en arrière-plan.
 
 ## Ouverture dans NixTV
 
