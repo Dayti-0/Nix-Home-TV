@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.13 — Sélection stable, économiseur en français (2026-12-02)
+
+Code de version 113. Contrat NixTV inchangé (version 2.1).
+
+- **La sélection ne saute plus au démarrage** : quand les applis s’affichent avant les chaînes (télé lente, NixTV qui démarre), l’arrivée des chaînes ne déplace plus la sélection si vous avez déjà commencé à naviguer.
+- Un match pas encore commencé n’affiche plus de barre d’avancement vide sous le grand titre (comme sur sa carte).
+- **Économiseur d’écran en français** : les titres et légendes des photos du jour de Bing sont en français.
+- **Météo** : Paramètres → NixTV → Météo indique le lieu trouvé (« Valence, Auvergne-Rhône-Alpes, France »), pour repérer une ville homonyme.
+- Contrat NixTV (docs) : le lanceur relit NixTV lui-même à la fin d’un programme affiché.
+
 ## 1.0.12 — Rangées toujours à jour, lien Downloader (2026-12-02)
 
 Code de version 112. Contrat NixTV inchangé (version 2.1).
