@@ -550,7 +550,8 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                 { p.heroBackdrop }, { p.heroBackdrop = it; activity.applyAppearance() }),
             Toggle("Aperçu vidéo des chaînes", "Sur une chaîne favorite sélectionnée 1,5 s, sans le son",
                 { p.nixPreview }, { p.nixPreview = it; if (!it) activity.stopPreview() }),
-            Action("Météo", "Ville affichée à côté de la date (Open-Meteo, sans compte)",
+            Action("Météo", p.weatherPlace.takeIf { p.weatherCity.isNotEmpty() && it.isNotEmpty() && p.weatherResolvedCity == p.weatherCity }
+                ?.let { "Lieu trouvé\u00A0: $it" } ?: "Ville affichée à côté de la date (Open-Meteo, sans compte)",
                 value = p.weatherCity.ifEmpty { "Désactivée" }) {
                 activity.openOverlay(TextInputOverlay(activity, "Ville pour la météo",
                     "Exemple\u00A0: Lyon. Laissez vide pour masquer la météo.", p.weatherCity) { city ->

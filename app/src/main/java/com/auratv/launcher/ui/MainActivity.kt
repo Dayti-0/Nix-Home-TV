@@ -755,7 +755,9 @@ class MainActivity : Activity() {
         updateWeather()
         com.auratv.launcher.weather.Weather.refreshIfStale(this, prefs, force,
             notFound = { if (force && !isDestroyed) toast("Ville introuvable\u00A0: «\u00A0${prefs.weatherCity}\u00A0»") }) {
-            if (!isDestroyed) updateWeather()
+            if (isDestroyed) return@refreshIfStale
+            updateWeather()
+            if (force) (topOverlay as? SettingsPanel)?.reload() // « Lieu trouvé » dans la page NixTV
         }
     }
 

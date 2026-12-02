@@ -43,6 +43,14 @@ class UiFixesTest {
         } finally { java.util.TimeZone.setDefault(tz) }
     }
 
+    @Test fun weatherPlaceNamesTheTownFoundWithoutRepeats() {
+        val r = org.json.JSONObject("""{"name":"Valence","admin1":"Auvergne-Rhône-Alpes","country":"France","latitude":44.9,"longitude":4.9}""")
+        assertEquals("Valence, Auvergne-Rhône-Alpes, France", com.auratv.launcher.weather.Weather.place(r))
+        val paris = org.json.JSONObject("""{"name":"Paris","admin1":"Paris","country":"France"}""")
+        assertEquals("Paris, France", com.auratv.launcher.weather.Weather.place(paris))
+        assertEquals("Monaco", com.auratv.launcher.weather.Weather.place(org.json.JSONObject("""{"name":"Monaco"}""")))
+    }
+
     // ---- C1: shared focus specification
 
     @Test fun focusRingNeverThinnerThanTheSofaMinimum() {

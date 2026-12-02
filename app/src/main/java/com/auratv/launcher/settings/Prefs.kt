@@ -46,6 +46,8 @@ class Prefs(context: Context) {
     /** Météo : ville choisie (vide = pas de météo) et dernière valeur reçue. */
     var weatherCity by str("weather_city", "")
     var weatherResolvedCity by str("weather_resolved", "")
+    /** Lieu trouvé pour cette ville, ex. « Valence, Auvergne-Rhône-Alpes, France » (affiché dans les paramètres). */
+    var weatherPlace by str("weather_place", "")
     var weatherLat by float("weather_lat", 0f)
     var weatherLon by float("weather_lon", 0f)
     var weatherTemp by int("weather_temp", 0)

@@ -49,6 +49,7 @@ object Weather {
                     if (r == null) { Bg.main.post(notFound); return@execute }
                     lat = r.getDouble("latitude").toFloat(); lon = r.getDouble("longitude").toFloat()
                     p.weatherLat = lat; p.weatherLon = lon; p.weatherResolvedCity = city
+                    p.weatherPlace = place(r)
                 }
                 val cur = get("https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code&latitude=$lat&longitude=$lon")
                     .getJSONObject("current")
@@ -59,6 +60,10 @@ object Weather {
             } catch (_: Exception) { /* hors ligne : on garde la dernière valeur */ }
         }
     }
+
+    /** « Valence, Auvergne-Rhône-Alpes, France » : de quoi voir qu'Open-Meteo a pris la bonne ville. */
+    fun place(r: JSONObject): String = listOf("name", "admin1", "country")
+        .map { r.optString(it).trim() }.filter { it.isNotEmpty() }.distinct().joinToString(", ")
 
     /** Météo de la ville choisie reçue il y a moins de 30 min. */
     private fun isFresh(p: Prefs, now: Long) =
