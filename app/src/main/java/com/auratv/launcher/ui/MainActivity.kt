@@ -97,6 +97,8 @@ class MainActivity : Activity() {
     /** Backdrop and channel preview behind the title. */
     private var hero: NixHero? = null
     private var homeVisible = false
+    /** A remote key was pressed since Home came on screen: late rows must not move the selection then. */
+    private var keyedSinceStart = false
     /** Accueil au premier plan (entre onResume et onPause) : les animations n'ont de sens qu'alors. */
     private var homeResumed = false
     private var recentsToken = 0
@@ -224,6 +226,7 @@ class MainActivity : Activity() {
         Bg.main.removeCallbacks(keepLight) // back on Home within a few seconds: leave everything as it was
         clockTicker.start() // l'heure, puis la météo si elle date
         homeVisible = true
+        keyedSinceStart = false
         nixSource.start(nixListener)
         wallpaper.onStart()
         noteUserActivity() // motion runs again for a while whenever Home comes back
@@ -653,10 +656,11 @@ class MainActivity : Activity() {
         if (focusedKey != null && focusedKey.startsWith("nix:")) {
             val again = visibleRows().flatMap { r -> (0 until r.cellCount).mapNotNull { r.cellAt(it) } }.firstOrNull { cellKey(it) == focusedKey }
             if (again != null) { if (!again.isFocused) again.requestFocus(); updateHero(again) } else focusTop()
-        } else if (!hadNix && hasNix && (currentFocus == null || rowOf(currentFocus) === favRow) &&
+        } else if (!hadNix && hasNix && !keyedSinceStart && (currentFocus == null || rowOf(currentFocus) === favRow) &&
             prefs.lastLaunchedKey.let { it.isEmpty() || it.startsWith("nix:") }) {
-            // Premier affichage des rangées : la chaîne qu'on regardait, sinon la première.
-            column.post { focusHome() }
+            // Premier affichage des rangées : la chaîne qu'on regardait, sinon la première… sauf si
+            // l'utilisateur a déjà commencé à se déplacer (NixTV lent à répondre au démarrage).
+            column.post { if (!keyedSinceStart) focusHome() }
         } else (currentFocus as? TileCell)?.let { rowOf(it)?.let { r -> ensureRowVisible(r) } }
     }
 
@@ -1263,6 +1267,7 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) keyedSinceStart = true
         if (event.action == KeyEvent.ACTION_UP && event.keyCode == consumedAppsKey && consumedAppsKey != KeyEvent.KEYCODE_UNKNOWN) {
             consumedAppsKey = KeyEvent.KEYCODE_UNKNOWN
             return true

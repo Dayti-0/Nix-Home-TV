@@ -227,6 +227,36 @@ class HomeScreenshotTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun rowsArrivingLateNeverMoveTheSelectionUnderTheUser() {
+        tvMode()
+        val nix = com.auratv.launcher.nixtv.MutableNixProvider
+        val gate = java.util.concurrent.CountDownLatch(1)
+        nix.gate = gate
+        nix.channels = listOf(nix.channel("Horizon", "Le journal", 0L, 0L))
+        try {
+            Robolectric.setupContentProvider(com.auratv.launcher.nixtv.MutableNixProvider::class.java, NixTvContract.AUTHORITY)
+            installApp(NixTvContract.PACKAGE, "NixTV")
+            installApp("org.exemple.films", "Films Plus")
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+            val a = controller.get()
+            settle(1200)
+            // NixTV lent à répondre : les applis sont là, et on commence déjà à se déplacer.
+            assertTrue((focused(a) as TileCell).media == null)
+            key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
+            val mine = focused(a)
+            gate.countDown()
+            settle(1500)
+            fun cards(v: View): List<TileCell> = when (v) {
+                is TileCell -> listOf(v)
+                is android.view.ViewGroup -> (0 until v.childCount).flatMap { cards(v.getChildAt(it)) }
+                else -> emptyList()
+            }
+            assertTrue("la rangée des chaînes est arrivée", cards(a.window.decorView).any { it.media?.title == "Horizon" && it.isShown })
+            assertTrue("la sélection reste où l'utilisateur l'a mise", mine === focused(a))
+            controller.pause().stop().destroy()
+        } finally { nix.gate = null; nix.channels = emptyList() }
+    }
+
     @Test fun focusGlowFadesOutBeforeItsEdges() {
         com.auratv.launcher.util.Dp.init(ctx)
         val b = TileCell.glowDrawable(340, 190).bitmap

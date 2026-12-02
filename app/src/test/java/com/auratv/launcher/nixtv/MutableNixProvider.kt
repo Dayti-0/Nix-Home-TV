@@ -15,6 +15,7 @@ class MutableNixProvider : ContentProvider() {
         return when (uri.lastPathSegment) {
             c.PATH_INFO -> MatrixCursor(arrayOf(c.COL_VERSION)).apply { addRow(arrayOf<Any>(2)) }
             c.PATH_CHANNELS -> {
+                gate?.await(5, java.util.concurrent.TimeUnit.SECONDS) // NixTV lent à répondre
                 reads++
                 MatrixCursor(arrayOf(c.COL_ID, c.COL_KIND, c.COL_TITLE, c.COL_SUBTITLE, c.COL_START, c.COL_END, c.COL_TARGET))
                     .apply { channels.forEach { addRow(it) } }
@@ -32,6 +33,8 @@ class MutableNixProvider : ContentProvider() {
         @Volatile var channels: List<Array<Any?>> = emptyList()
         /** Lectures de la rangée des chaînes. */
         @Volatile var reads = 0
+        /** Tant qu'il n'est pas ouvert, la lecture des chaînes attend (NixTV qui démarre). */
+        @Volatile var gate: java.util.concurrent.CountDownLatch? = null
 
         fun channel(name: String, programme: String, start: Long, end: Long): Array<Any?> =
             arrayOf(1L, NixTvContract.KIND_CHANNEL, name, programme, start, end, "chaine:1")
