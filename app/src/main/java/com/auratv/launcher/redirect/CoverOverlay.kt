@@ -29,6 +29,9 @@ import com.auratv.launcher.R
  * screen. Back removes it and means "stay on Amazon Home": the redirect already requested can't be
  * withdrawn, so a marker file tells GlowHome to step aside when it arrives.
  */
+// The cover's view is built on the application context of the ":redirect" process and removed
+// when hidden (or after MAX_SHOW_MS at most): holding it here leaks nothing.
+@android.annotation.SuppressLint("StaticFieldLeak")
 object CoverOverlay {
     /** Longer than Fire OS's ~5 s app-switch hold, so the cover never drops just before GlowHome arrives. */
     const val MAX_SHOW_MS = 7_000L

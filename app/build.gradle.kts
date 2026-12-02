@@ -90,6 +90,10 @@ android {
     }
     lint {
         abortOnError = false
+        // NixTV Home is French only and builds its views in code: texts live in the code (no
+        // string resources to translate) and custom views need no XML constructors. TV banners
+        // exist in xhdpi only, as Android TV expects.
+        disable += setOf("SetTextI18n", "ViewConstructor", "IconMissingDensityFolder")
     }
 }
 

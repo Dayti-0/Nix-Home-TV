@@ -125,6 +125,8 @@ object HomeRedirect {
         ctx.packageManager.getPackageInfo("com.amazon.tv.launcher", 0); true
     } catch (e: PackageManager.NameNotFoundException) { false }
 
+    // The permission name is a plain string (API 23 constant): on Android 5.1 the check just says no.
+    @android.annotation.SuppressLint("InlinedApi")
     fun hasUsageAccess(ctx: Context): Boolean {
         val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         @Suppress("DEPRECATION")

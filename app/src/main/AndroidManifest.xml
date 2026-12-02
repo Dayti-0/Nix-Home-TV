@@ -5,6 +5,8 @@
     <!-- TV: no touchscreen required; leanback optional so it also installs on other Android boxes. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- Wi-Fi only feeds the network chip: TVs on Ethernet alone install NixTV Home too. -->
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <!-- Implied by the location permission (Wi-Fi name only); TVs have no location hardware. -->
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -84,6 +86,7 @@
         android:supportsRtl="true"
         android:hardwareAccelerated="true"
         android:networkSecurityConfig="@xml/network_security_config"
+        tools:targetApi="n"
         android:largeHeap="false"
         android:theme="@style/Theme.Aura">
 
@@ -96,6 +99,7 @@
             android:resumeWhilePausing="true"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape"
+            tools:ignore="DiscouragedApi"
             android:windowSoftInputMode="adjustNothing"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|locale|layoutDirection|touchscreen|mcc|mnc">
 
