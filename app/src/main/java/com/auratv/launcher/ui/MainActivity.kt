@@ -283,6 +283,9 @@ class MainActivity : Activity() {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             if (::wallpaper.isInitialized) wallpaper.releaseMemory()
             thumbs.evictAll()
+            // Logos, affiches et fonds flous : retrouvés sur le disque ou chez NixTV au retour.
+            nixImages.trimMemory()
+            BlurCache.clear()
         }
     }
 
@@ -453,7 +456,7 @@ class MainActivity : Activity() {
                 c.setOnKeyListener { _, code, e ->
                     if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                     when (code) {
-                        KeyEvent.KEYCODE_DPAD_DOWN -> { focusTop(keepIndex = true); true }
+                        KeyEvent.KEYCODE_DPAD_DOWN -> { returnFromChips(); true }
                         KeyEvent.KEYCODE_DPAD_UP -> true
                         KeyEvent.KEYCODE_DPAD_LEFT -> { neighbour(i, -1)?.requestFocus(); true }
                         KeyEvent.KEYCODE_DPAD_RIGHT -> { neighbour(i, 1)?.requestFocus(); true }
@@ -936,12 +939,20 @@ class MainActivity : Activity() {
         favRow -> favHeader; recentsRow -> recentsHeader; else -> appsHeader
     }
 
+    /** The card ▲ left for the chips at the top: ▼ from a chip comes back to it. */
+    private var chipReturn: View? = null
+
+    private fun returnFromChips() {
+        val back = chipReturn?.takeIf { it.isAttachedToWindow && it.isShown && rowOf(it) != null }
+        if (back != null) back.requestFocus() else focusTop(keepIndex = true)
+    }
+
     /** UP/DOWN between rows: nearest tile by horizontal position; UP from the top row → settings. */
     private fun rowExit(row: HomeRow, dir: Int, idx: Int): View? {
         val rows = visibleRows()
         val i = rows.indexOf(row)
         val target = when (dir) {
-            View.FOCUS_UP -> if (i <= 0) return nearestChip(row.cellCenterX(idx)) else rows[i - 1]
+            View.FOCUS_UP -> if (i <= 0) { chipReturn = row.cellAt(idx); return nearestChip(row.cellCenterX(idx)) } else rows[i - 1]
             View.FOCUS_DOWN -> rows.getOrNull(i + 1) ?: return row.cellAt(idx)
             else -> return null
         }

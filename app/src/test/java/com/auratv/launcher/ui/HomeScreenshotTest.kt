@@ -208,6 +208,25 @@ class HomeScreenshotTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun downFromTheTopChipsComesBackToTheCardLeft() {
+        tvMode()
+        Robolectric.setupContentProvider(FakeNixProvider::class.java, NixTvContract.AUTHORITY)
+        installApp(NixTvContract.PACKAGE, "NixTV")
+        installApp("org.exemple.films", "Films Plus")
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(3000)
+        key(a, KeyEvent.KEYCODE_DPAD_RIGHT); key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
+        val left = focused(a) as TileCell
+        assertEquals("Sport Arena", left.media?.title)
+        key(a, KeyEvent.KEYCODE_DPAD_UP)
+        assertTrue("▲ depuis la première rangée : les boutons du haut", focused(a) is ChipButton)
+        key(a, KeyEvent.KEYCODE_DPAD_LEFT)
+        key(a, KeyEvent.KEYCODE_DPAD_DOWN)
+        assertTrue("▼ revient sur la carte quittée, pas sur la première", left === focused(a))
+        controller.pause().stop().destroy()
+    }
+
     @Test fun focusGlowFadesOutBeforeItsEdges() {
         com.auratv.launcher.util.Dp.init(ctx)
         val b = TileCell.glowDrawable(340, 190).bitmap

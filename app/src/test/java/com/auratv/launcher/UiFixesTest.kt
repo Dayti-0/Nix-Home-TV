@@ -28,6 +28,21 @@ class UiFixesTest {
         }
     }
 
+    // ---- Paramètres → Système : quand la dernière recherche de mise à jour a eu lieu
+
+    @Test fun updateCheckTimeReadsNaturally() {
+        val tz = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Paris"))
+        try {
+            val now = 1_796_067_660_000L // lundi 30 novembre 2026, 20 h 41
+            val h = 3_600_000L
+            assertEquals("aujourd’hui à 08:41", com.auratv.launcher.util.frenchWhen(now - 12 * h, now))
+            assertEquals("hier à 22:41", com.auratv.launcher.util.frenchWhen(now - 22 * h, now))
+            assertEquals("le 27 nov. à 20:41", com.auratv.launcher.util.frenchWhen(now - 72 * h, now))
+            assertEquals(1, com.auratv.launcher.util.calendarDaysBetween(now, now + 4 * h)) // 0 h 41, le lendemain
+        } finally { java.util.TimeZone.setDefault(tz) }
+    }
+
     // ---- C1: shared focus specification
 
     @Test fun focusRingNeverThinnerThanTheSofaMinimum() {

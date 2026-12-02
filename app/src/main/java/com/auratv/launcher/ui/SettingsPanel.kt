@@ -574,7 +574,10 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             { p.keepTvLight }, { p.keepTvLight = it })
         items += Toggle("Mises à jour automatiques", "Au démarrage de la télé, installe la dernière version publiée",
             { p.autoUpdate }, { p.autoUpdate = it; if (it) activity.checkForUpdate() })
-        items += Action("Rechercher une mise à jour", "Version installée : ${BuildConfig.VERSION_NAME}") { activity.checkForUpdate(manual = true) }
+        items += Action("Rechercher une mise à jour", "Version installée : ${BuildConfig.VERSION_NAME}" +
+            p.updateCheckedAt.takeIf { it > 0L }?.let { " · dernière recherche ${com.auratv.launcher.util.frenchWhen(it)}" }.orEmpty()) {
+            activity.checkForUpdate(manual = true)
+        }
         items += Section("Sauvegarde")
         items += Action("Sauvegarder les réglages", "Choisir où enregistrer vos réglages") { push(backupPage(true)) }
         items += Action("Restaurer une sauvegarde", "Choisir un fichier de réglages") { push(backupPage(false)) }

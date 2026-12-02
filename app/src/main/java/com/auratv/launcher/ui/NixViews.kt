@@ -271,13 +271,7 @@ class NixCardArt(private val view: TileView, val item: NixItem) {
             return "%02d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
         }
 
-        /** Jours de calendrier entre [now] et [ms] (0 = aujourd'hui, 1 = demain). */
-        private fun daysFrom(now: Long, ms: Long): Int {
-            fun day(t: Long) = Calendar.getInstance().apply {
-                timeInMillis = t; set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
-            return Math.round((day(ms) - day(now)) / 86_400_000.0).toInt()
-        }
+        private fun daysFrom(now: Long, ms: Long) = com.auratv.launcher.util.calendarDaysBetween(now, ms)
 
         /** Début d'un match à venir : « 21:00 », « demain 21:00 » ou « sam. 6 déc. 21:00 » ; "" sans horaire. */
         private fun startsAt(ms: Long, now: Long): String = when {
