@@ -64,6 +64,20 @@ object AutoUpdate {
         return 0
     }
 
+    /**
+     * Premier démarrage d'une version plus récente que la dernière lancée sur cette télé : le message
+     * qui l'annonce (une seule fois), sinon null. Une première installation ne dit rien.
+     */
+    fun updateNotice(p: Prefs, current: String = BuildConfig.VERSION_NAME): String? {
+        val before = p.sp.getString(KEY_LAST_VERSION, "").orEmpty()
+        if (before == current) return null
+        p.sp.edit().putString(KEY_LAST_VERSION, current).apply()
+        return if (before.isNotEmpty() && compare(current, before) > 0) "NixTV Home a été mis à jour : version $current" else null
+    }
+
+    /** Dernière version lancée sur cette télé (propre à la télé, hors sauvegardes). */
+    const val KEY_LAST_VERSION = "last_version_started"
+
     /** Empreinte d'un fichier .sha256 (« hex  nom »), ou null. */
     fun parseSha256(text: String): String? =
         text.trim().split(Regex("\\s+")).first().lowercase().takeIf { it.matches(Regex("[0-9a-f]{64}")) }

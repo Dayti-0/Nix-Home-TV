@@ -40,4 +40,15 @@ class PrefsBackupTest {
         assertEquals("Cette télé", p.sp.getString("profile_label", null))
         assertEquals(123L, p.updateCheckedAt)
     }
+
+    @Test fun aNewVersionIsAnnouncedOnceAndAFirstInstallSaysNothing() {
+        val p = Prefs(RuntimeEnvironment.getApplication())
+        val update = com.auratv.launcher.update.AutoUpdate
+        assertEquals(null, update.updateNotice(p, "1.0.11")) // première installation
+        assertEquals(null, update.updateNotice(p, "1.0.11")) // même version : rien
+        assertEquals("NixTV Home a été mis à jour : version 1.0.12", update.updateNotice(p, "1.0.12"))
+        assertEquals(null, update.updateNotice(p, "1.0.12")) // une seule fois
+        assertEquals(null, update.updateNotice(p, "1.0.9")) // retour en arrière : pas de « mise à jour »
+        assertFalse("propre à la télé", p.toJson().getJSONObject("values").has(update.KEY_LAST_VERSION))
+    }
 }

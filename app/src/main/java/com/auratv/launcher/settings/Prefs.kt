@@ -206,7 +206,7 @@ class Prefs(context: Context) {
         /** This TV's own state: never written to a backup, kept as it is by a restore. */
         private val DEVICE_KEYS = setOf("known_apps", "wp_last_change", "redirect_log", "launch_history", "last_launched",
             "update_checked_at", "update_skip", "profile_applied_v1", "profile_label", "home_step_started",
-            "asked_wifi_name", "asked_wifi_name_precise", "asked_wifi_location_on")
+            "asked_wifi_name", "asked_wifi_name_precise", "asked_wifi_location_on", "last_version_started")
 
         /** Multiplier for UI animation durations: Relaxed, Normal, Quick, Off. */
         val UI_ANIM_FACTORS = floatArrayOf(1.4f, 1.0f, 0.65f, 0f)

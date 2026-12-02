@@ -189,6 +189,8 @@ class MainActivity : Activity() {
         if (intent.action == Intent.ACTION_ALL_APPS) handleAppsKey(true)
         // First start: offer to make NixTV Home the Home app, once Home has drawn and settled.
         homePrompt.scheduleFirstStart()
+        // Une mise à jour automatique vient de redémarrer l'accueil : on le dit, une fois.
+        AutoUpdate.updateNotice(prefs)?.let { msg -> window.decorView.postDelayed({ if (!isDestroyed) toast(msg) }, 1_200) }
     }
 
     // =====================================================================
