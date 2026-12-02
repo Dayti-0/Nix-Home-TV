@@ -357,7 +357,7 @@ class MainActivity : Activity() {
         }
 
         override fun onVideoError(message: String) {
-            toast("Fond vidéo indisponible : $message")
+            toast("Fond vidéo indisponible\u00A0: $message")
         }
     }
 
@@ -448,7 +448,7 @@ class MainActivity : Activity() {
                 addView(c, LinearLayout.LayoutParams(wrap(), wrap()).apply { if (i > 0) leftMargin = 10.dp })
                 if (c === chipSettings) c.setOnFocusChangeListener { _, has ->
                     if (moveKey != null) return@setOnFocusChangeListener
-                    hint.text = "OK : réglages de la télé   ·   Maintenez OK ou appuyez sur ≡ : réglages de NixTV Home"
+                    hint.text = "OK\u00A0: réglages de la télé   ·   Maintenez OK ou appuyez sur ≡\u00A0: réglages de NixTV Home"
                     hint.visibility = if (has) View.VISIBLE else View.GONE
                 }
                 c.setOnKeyListener { _, code, e ->
@@ -610,7 +610,7 @@ class MainActivity : Activity() {
         val desc = when {
             item == null -> ""
             item.description.isNotEmpty() -> item.description
-            item.isChannel && item.next.isNotEmpty() -> "Ensuite : ${item.next}"
+            item.isChannel && item.next.isNotEmpty() -> "Ensuite\u00A0: ${item.next}"
             else -> ""
         }
         heroDesc.text = desc

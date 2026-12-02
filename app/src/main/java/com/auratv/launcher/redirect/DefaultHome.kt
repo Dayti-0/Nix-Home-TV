@@ -110,9 +110,9 @@ object DefaultHomePolicy {
     /** The first-start prompt shows until answered once, and never when Aura is already Home. */
     fun shouldPromptOnStart(answered: Boolean, route: Route) = !answered && route != Route.ALREADY_HOME
 
-    const val COMPUTER_STEPS = "Depuis un ordinateur sur le même Wi-Fi, lancez :\n" +
+    const val COMPUTER_STEPS = "Depuis un ordinateur sur le même Wi-Fi, lancez\u00A0:\n" +
         "tools/aura-setup <tv-ip>:5555 --set-home\n" +
-        "ou : tools/tv-cleanup <tv-ip>:5555 --apply --replace-home\n" +
+        "ou\u00A0: tools/tv-cleanup <tv-ip>:5555 --apply --replace-home\n" +
         "(github.com/Dayti-0/glowhome-tv-launcher)"
 
     class Prompt(val heading: String, val message: String, val goLabel: String?)
@@ -129,7 +129,7 @@ object DefaultHomePolicy {
             "Choisir NixTV Home")
         Route.FIRE_TV -> Prompt("Ouvrir NixTV Home avec la touche Accueil",
             "La Fire TV garde toujours l’accueil Amazon et ne laisse aucune appli le remplacer. NixTV Home peut quand même s’afficher " +
-                "quand vous appuyez sur Accueil : activez Paramètres → Système → Touche Accueil dans NixTV Home. Il faut une étape depuis un ordinateur :\n" +
+                "quand vous appuyez sur Accueil\u00A0: activez Paramètres → Système → Touche Accueil dans NixTV Home. Il faut une étape depuis un ordinateur\u00A0:\n" +
                 "tools/aura-setup <tv-ip>:5555 --grant-usage", "Ouvrir les réglages de la touche Accueil")
         Route.COMPUTER -> Prompt("Faire de NixTV Home l’écran d’accueil",
             "Cette télé garde son propre écran d’accueil et ne laisse pas les applis le changer depuis la télé.\n$COMPUTER_STEPS",

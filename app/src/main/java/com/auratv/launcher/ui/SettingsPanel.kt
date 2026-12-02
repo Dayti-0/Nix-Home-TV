@@ -485,7 +485,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             Choice("Fond", listOf("Uni", "Lueur d’ambiance"), { if (p.wallpaperType == Prefs.TYPE_GLOW) 1 else 0 }, {
                 p.wallpaperType = if (it == 1) Prefs.TYPE_GLOW else Prefs.TYPE_SOLID
                 activity.wallpaper.refresh(); activity.applyAppearance()
-            }, "Uni est le plus léger ; la lueur prend la couleur de l’appli sélectionnée"),
+            }, "Uni est le plus léger\u00A0; la lueur prend la couleur de l’appli sélectionnée"),
         )
     }
 
@@ -501,7 +501,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                 activity.tiles.clearAll(); activity.repo.refresh(); activity.toast("Actualisation des applis…")
             },
             Action("Réinitialiser les favoris", "Revenir à la sélection automatique") {
-                activity.openOverlay(ConfirmOverlay(activity, "Réinitialiser les favoris ?",
+                activity.openOverlay(ConfirmOverlay(activity, "Réinitialiser les favoris\u00A0?",
                     "Vos applis épinglées et leur ordre seront remplacés par la sélection par défaut.",
                     listOf("Réinitialiser" to { activity.resetFavorites() }, "Annuler" to {})))
             },
@@ -522,7 +522,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     private fun hiddenPage() = Page("Applis masquées") {
         val hidden = p.hiddenSet()
         val apps = activity.repo.apps.filter { it.key in hidden }
-        if (apps.isEmpty()) listOf(Info("Aucune appli masquée. Maintenez OK sur une appli et choisissez Masquer.", ""))
+        if (apps.isEmpty()) listOf(Info("Aucune appli masquée. Maintenez OK sur une appli (ou appuyez sur ≡), puis «\u00A0Masquer de l’accueil\u00A0».", ""))
         else apps.map { e ->
             Pick(e.label, "OK pour réafficher", false,
                 thumb = { cb -> activity.tiles.get(e, Style.tileW(p.iconSize), Style.tileH(p.iconSize)) { cb(it) }?.let(cb) }) {
@@ -547,7 +547,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             Info("NixTV", when {
                 !installed -> "Non installé"
                 activity.nixConnected() -> "Connecté"
-                else -> "Installé, sans rangées (version trop ancienne ?)"
+                else -> "Installé, sans rangées (version trop ancienne\u00A0?)"
             }),
             Toggle("Rangées NixTV", "Chaînes favorites, Reprendre et matchs en direct en haut de l’accueil",
                 { p.nixRows }, { p.nixRows = it; activity.applyAppearance() }),
@@ -558,7 +558,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             Action("Météo", "Ville affichée à côté de la date (Open-Meteo, sans compte)",
                 value = p.weatherCity.ifEmpty { "Désactivée" }) {
                 activity.openOverlay(TextInputOverlay(activity, "Ville pour la météo",
-                    "Exemple : Lyon. Laissez vide pour masquer la météo.", p.weatherCity) { city ->
+                    "Exemple\u00A0: Lyon. Laissez vide pour masquer la météo.", p.weatherCity) { city ->
                     p.weatherCity = city.trim()
                     p.weatherFetchedAt = 0L
                     activity.refreshWeather(force = true)
@@ -574,17 +574,17 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         items += Action(if (fire) "Réglages Fire TV" else "Réglages de la télé", "Réseau, image, son, applis…", icon = R.drawable.ic_system) { activity.openSystemSettings() }
         if (fire) items += Nav("Touche Accueil", { homeButtonSummary() }) { push(homeButtonPage()) }
         else items += Action("Faire de NixTV Home l’écran d’accueil",
-            if (DefaultHome.isAuraHome(ctx)) "C’est fait : la touche Accueil ouvre NixTV Home" else "Pour que la touche Accueil ouvre NixTV Home") { activity.homePrompt.offer() }
+            if (DefaultHome.isAuraHome(ctx)) "C’est fait\u00A0: la touche Accueil ouvre NixTV Home" else "Pour que la touche Accueil ouvre NixTV Home") { activity.homePrompt.offer() }
         items += Toggle("Garder la télé légère", "Libère les images en cache quand vous quittez l’accueil.",
             { p.keepTvLight }, { p.keepTvLight = it })
         items += Toggle("Mises à jour automatiques", "Au démarrage de la télé, installe la dernière version publiée",
             { p.autoUpdate }, { p.autoUpdate = it; if (it) activity.checkForUpdate() })
-        items += Action("Rechercher une mise à jour", "Version installée : ${BuildConfig.VERSION_NAME}") { activity.checkForUpdate(manual = true) }
+        items += Action("Rechercher une mise à jour", "Version installée\u00A0: ${BuildConfig.VERSION_NAME}") { activity.checkForUpdate(manual = true) }
         items += Section("Sauvegarde")
         items += Action("Sauvegarder les réglages", "Choisir où enregistrer vos réglages") { push(backupPage(true)) }
         items += Action("Restaurer une sauvegarde", "Choisir un fichier de réglages") { push(backupPage(false)) }
-        items += Action("Réinitialiser NixTV Home", "Thème, fond, favoris : tout") {
-            activity.openOverlay(ConfirmOverlay(activity, "Réinitialiser NixTV Home ?",
+        items += Action("Réinitialiser NixTV Home", "Thème, fond, favoris\u00A0: tout") {
+            activity.openOverlay(ConfirmOverlay(activity, "Réinitialiser NixTV Home\u00A0?",
                 "Tous les réglages, favoris et applis masquées reviennent par défaut.",
                 listOf("Tout réinitialiser" to { activity.resetAll() }, "Annuler" to {})))
         }
@@ -603,7 +603,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             for (file in drives) {
                 val volume = file.path.substringBefore("/Android/")
                 add(Action("Clé USB · $volume", if (export) "Débranchez la clé avant une remise à zéro." else file.name) {
-                    if (export && file.exists()) activity.openOverlay(ConfirmOverlay(activity, "Remplacer la sauvegarde USB ?",
+                    if (export && file.exists()) activity.openOverlay(ConfirmOverlay(activity, "Remplacer la sauvegarde USB\u00A0?",
                         file.path, listOf("Remplacer" to { activity.backup.transfer(file, true) }, "Annuler" to {})))
                     else activity.backup.transfer(file, export)
                 })
@@ -626,7 +626,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     private fun askOverlayAccess() {
         if (HomeRedirect.openOverlaySettings(activity)) return
         activity.openOverlay(ConfirmOverlay(activity, "Autoriser NixTV Home à couvrir l’accueil Amazon",
-            "Cette télé n’a pas de réglage pour ça. Lancez une fois depuis un ordinateur du même réseau :\n\n" +
+            "Cette télé n’a pas de réglage pour ça. Lancez une fois depuis un ordinateur du même réseau\u00A0:\n\n" +
                 "${HomeRedirect.overlayCommand(ctx)}\n\nEn attendant, le cache reste désactivé et l’accueil Amazon s’affiche comme avant. " +
                 "tools/aura-setup le fait pour vous.",
             listOf("OK" to { reload() })))
@@ -655,9 +655,9 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             { p.openAfterRestart }, { p.openAfterRestart = it; applyRedirect() })
         val access = HomeRedirect.hasUsageAccess(ctx)
         items += Info("Accès aux données d’utilisation", if (access) "Accordé ✓" else "Non accordé")
-        if (!access) items += Info("À accorder une fois depuis un ordinateur :\n${HomeRedirect.usageAccessCommand(ctx)}", "")
+        if (!access) items += Info("À accorder une fois depuis un ordinateur\u00A0:\n${HomeRedirect.usageAccessCommand(ctx)}", "")
         items += Choice("Vitesse de détection", HomeRedirect.SPEED_NAMES, { p.redirectSpeed }, { p.redirectSpeed = it; applyRedirect() },
-            "Fire OS bloque les changements d’appli environ 5 s après Accueil ; une détection rapide aide surtout après Retour")
+            "Fire OS bloque les changements d’appli environ 5 s après Accueil\u00A0; une détection rapide aide surtout après Retour")
         val overlay = CoverOverlay.permitted(ctx)
         items += Toggle("Cacher l’accueil Amazon pendant le passage",
             when {

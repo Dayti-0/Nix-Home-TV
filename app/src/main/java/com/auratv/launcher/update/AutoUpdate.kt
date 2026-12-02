@@ -96,7 +96,7 @@ object AutoUpdate {
                 install(app, apk, r.version)
             } catch (e: Exception) {
                 Log.w(TAG, "mise à jour impossible : ${e.javaClass.simpleName} ${e.message}")
-                say("Mise à jour impossible : vérifiez la connexion")
+                say("Mise à jour impossible\u00A0: vérifiez la connexion")
             } finally {
                 running.set(false)
             }

@@ -89,7 +89,7 @@ internal class BackupFlow(private val a: MainActivity) {
         val json = a.prefs.toJson().toString(2)
         Bg.apps.execute {
             val result = runCatching { write(json) }
-            Bg.main.post { a.toast(if (result.isSuccess) "Enregistré dans $destination" else "Échec de la sauvegarde : ${result.exceptionOrNull()?.message}") }
+            Bg.main.post { a.toast(if (result.isSuccess) "Enregistré dans $destination" else "Échec de la sauvegarde\u00A0: ${result.exceptionOrNull()?.message}") }
         }
     }
 
@@ -101,7 +101,7 @@ internal class BackupFlow(private val a: MainActivity) {
                 try {
                     val json = result.getOrThrow()
                     require(json.optString("format") == "aura-tv-backup" && json.has("values")) { "Sauvegarde NixTV Home invalide" }
-                    a.openOverlay(ConfirmOverlay(a, "Restaurer les réglages ?", "Remplacer les réglages actuels du lanceur par cette sauvegarde ?",
+                    a.openOverlay(ConfirmOverlay(a, "Restaurer les réglages\u00A0?", "Remplacer les réglages actuels du lanceur par cette sauvegarde\u00A0?",
                         listOf("Restaurer" to {
                             try {
                                 val count = a.prefs.restoreJson(json)
