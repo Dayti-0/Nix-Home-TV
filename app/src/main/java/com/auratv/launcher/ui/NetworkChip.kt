@@ -6,28 +6,43 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.provider.Settings
 
 /**
- * Home's network chip: the Wi-Fi network's name, "Ethernet" or "Hors ligne", with a matching glyph;
- * selecting it opens the network settings. Kept current while Home is shown, and [onConnectivityChange]
- * runs whenever the connection changes (e.g. to look for an update once the TV is online).
+ * Home's network chip: the Wi-Fi network's name with its signal bars, "Ethernet" or "Hors ligne";
+ * selecting it opens the network settings. Kept current while Home is shown, signal included, and
+ * [onConnectivityChange] runs whenever the connection changes (e.g. to look for an update).
  */
 internal class NetworkChip(
     private val activity: MainActivity,
     private val chip: ChipButton,
     private val onConnectivityChange: () -> Unit,
 ) {
+    private val wifi get() = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+
     private val receiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { update(); onConnectivityChange() }
+        override fun onReceive(c: Context, i: Intent) {
+            if (i.action == WifiManager.RSSI_CHANGED_ACTION) {
+                if (chip.glyph == ChipButton.ICON_WIFI) chip.level = signalLevel(i.getIntExtra(WifiManager.EXTRA_NEW_RSSI, INVALID_RSSI))
+                return
+            }
+            update()
+            if (i.action == ConnectivityManager.CONNECTIVITY_ACTION) onConnectivityChange()
+        }
     }
 
     fun start() {
         update()
         @Suppress("DEPRECATION")
-        activity.registerReceiver(receiver, IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION))
+        activity.registerReceiver(receiver, IntentFilter().apply {
+            addAction(ConnectivityManager.CONNECTIVITY_ACTION)
+            addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION)
+            addAction(WifiManager.RSSI_CHANGED_ACTION)
+        })
     }
 
     fun stop() {
@@ -42,20 +57,33 @@ internal class NetworkChip(
         val online = net?.isConnected == true
         @Suppress("DEPRECATION")
         val isWifi = online && net?.type == ConnectivityManager.TYPE_WIFI
-        fun clean(s: String?) = s?.trim()?.trim('"')?.takeIf { it.isNotEmpty() && it != "<unknown ssid>" && it != "0x" }
-        val ssid = if (isWifi) {
-            // Android 8.1+ reveals the network name only to apps with location permission (and with
-            // location services on); older TVs and some vendors also report it in NetworkInfo.extraInfo.
-            clean(try {
-                @Suppress("DEPRECATION")
-                (activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.connectionInfo?.ssid
-            } catch (_: Exception) { null }) ?: clean(@Suppress("DEPRECATION") net?.extraInfo)
-        } else null
         @Suppress("DEPRECATION")
         val wired = online && net?.type == ConnectivityManager.TYPE_ETHERNET
-        chip.text = when { !online -> "Hors ligne"; isWifi -> ssid ?: "Wi-Fi"; wired -> "Ethernet"; else -> "Connecté" }
+        @Suppress("DEPRECATION")
+        val info = if (isWifi) try { wifi?.connectionInfo } catch (_: Exception) { null } else null
+        // Android 8.1+ reveals the network's name only to apps allowed to use the location (precise
+        // location from Android 10) while location is on; some older TVs also report it in extraInfo.
+        @Suppress("DEPRECATION")
+        val ssid = if (isWifi) cleanSsid(info?.ssid) ?: cleanSsid(net?.extraInfo) else null
+        chip.text = when { !online -> "Hors ligne"; isWifi -> ssid?.let(::shortName) ?: "Wi-Fi"; wired -> "Ethernet"; else -> "Connecté" }
         chip.glyph = when { !online -> ChipButton.ICON_OFFLINE; isWifi -> ChipButton.ICON_WIFI; else -> ChipButton.ICON_ETHERNET }
-        if (isWifi && ssid == null) askForWifiNameOnce()
+        chip.level = if (isWifi) signalLevel(info?.rssi ?: INVALID_RSSI) else -1
+        if (isWifi && ssid == null) askForWifiName()
+    }
+
+    /** The system's own 0–4 Wi-Fi level (what its status bar shows), or -1 when unknown. */
+    private fun signalLevel(rssi: Int): Int {
+        if (rssi <= INVALID_RSSI || rssi >= 0) return -1
+        val w = wifi
+        return try {
+            if (Build.VERSION.SDK_INT >= 30 && w != null) {
+                val max = w.maxSignalLevel
+                if (max <= 0) levelFromRssi(rssi) else (w.calculateSignalLevel(rssi) * 4 + max / 2) / max
+            } else {
+                @Suppress("DEPRECATION")
+                WifiManager.calculateSignalLevel(rssi, 5)
+            }
+        } catch (_: Exception) { levelFromRssi(rssi) }
     }
 
     /** True if [requestCode] was this chip's permission request; the chip is then refreshed. */
@@ -65,30 +93,78 @@ internal class NetworkChip(
         return true
     }
 
+    /** Before Android 6, permissions are granted at install time. */
+    private fun granted(p: String) = Build.VERSION.SDK_INT < 23 || activity.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    /** Android 10+ needs the precise location for the network's name; 8.1 and 9 the approximate one. */
+    private fun hasNamePermission() = when {
+        Build.VERSION.SDK_INT >= 29 -> granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        Build.VERSION.SDK_INT >= 27 -> granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+        else -> true
+    }
+
+    private fun locationOn(): Boolean = Build.VERSION.SDK_INT < 28 ||
+        (activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager)?.isLocationEnabled != false
+
     /**
-     * Asks once for the permission Android 8.1+ requires to read the Wi-Fi network's name. Android's
-     * own dialog only says "location", so NixTV Home first explains why and that saying no is fine.
-     * It uses it for nothing else; declining just keeps the chip saying "Wi-Fi".
+     * Asks, once each, for what Android requires before it reveals the Wi-Fi network's name: the
+     * location permission (explained first, since Android's own dialog only says "location"), then,
+     * if the TV's location is off, to switch it on. Declining keeps the chip saying "Wi-Fi".
      */
-    private fun askForWifiNameOnce() {
+    private fun askForWifiName() {
         if (Build.VERSION.SDK_INT < 27 || activity.topOverlay != null) return
-        val perm = Manifest.permission.ACCESS_COARSE_LOCATION
-        if (activity.checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) return
         val sp = activity.prefs.sp
-        if (sp.getBoolean("asked_wifi_name", false)) return
-        sp.edit().putBoolean("asked_wifi_name", true).apply()
-        activity.openOverlay(ConfirmOverlay(activity, HEADING, MESSAGE, listOf(
-            "Continuer" to { try { activity.requestPermissions(arrayOf(perm), REQ_WIFI_NAME) } catch (_: Exception) {} },
-            "Passer" to {},
-        )))
+        if (!hasNamePermission()) {
+            if (sp.getBoolean(ASKED_PERMISSION, false)) return
+            sp.edit().putBoolean(ASKED_PERMISSION, true).apply()
+            val perms = if (Build.VERSION.SDK_INT >= 29)
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            else arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)
+            activity.openOverlay(ConfirmOverlay(activity, HEADING, MESSAGE, listOf(
+                "Continuer" to { try { activity.requestPermissions(perms, REQ_WIFI_NAME) } catch (_: Exception) {} },
+                "Passer" to {},
+            )))
+        } else if (!locationOn()) {
+            if (sp.getBoolean(ASKED_LOCATION, false)) return
+            sp.edit().putBoolean(ASKED_LOCATION, true).apply()
+            activity.openOverlay(ConfirmOverlay(activity, HEADING, LOCATION_MESSAGE, listOf(
+                "Ouvrir les réglages" to { openLocationSettings() },
+                "Passer" to {},
+            )))
+        }
+    }
+
+    private fun openLocationSettings() {
+        try {
+            activity.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) { activity.openSystemSettings() }
     }
 
     companion object {
         private const val REQ_WIFI_NAME = 8
+        private const val INVALID_RSSI = -127
+        /** Asked again from 1.0.10: Android 10+ needs the precise location, which was not requested before. */
+        private const val ASKED_PERMISSION = "asked_wifi_name_precise"
+        private const val ASKED_LOCATION = "asked_wifi_location_on"
+        private const val MAX_NAME = 22
+
         const val HEADING = "Afficher le nom de votre Wi-Fi ?"
-        const val MESSAGE = "Android demande l’autorisation de localisation avant qu’une appli puisse lire le nom de " +
-            "votre réseau Wi-Fi. NixTV Home s’en sert uniquement pour afficher ce nom sur l’accueil et n’utilise jamais votre position.\n" +
-            "Si vous préférez, choisissez Passer, ou “Ne pas autoriser” à l’écran suivant. NixTV Home fonctionne pareil ; " +
-            "le bouton affiche simplement “Wi-Fi”."
+        const val MESSAGE = "Android ne donne le nom du réseau Wi-Fi qu’aux applis autorisées à accéder à la position. " +
+            "NixTV Home s’en sert uniquement pour afficher ce nom sur l’accueil et n’utilise jamais votre position.\n" +
+            "Si Android vous laisse choisir, prenez la position exacte : avec la position approximative, le nom reste caché. " +
+            "Vous pouvez aussi passer : le bouton affichera simplement « Wi-Fi »."
+        const val LOCATION_MESSAGE = "La localisation de la télé est désactivée : Android cache alors le nom du réseau Wi-Fi " +
+            "à toutes les applis. Activez-la dans les réglages de la télé pour le voir sur l’accueil " +
+            "(NixTV Home n’utilise jamais votre position)."
+
+        /** The network name without Android's quotes and placeholders, or null when it is hidden. */
+        fun cleanSsid(s: String?): String? =
+            s?.trim()?.removeSurrounding("\"")?.takeIf { it.isNotBlank() && it != "<unknown ssid>" && it != "0x" }
+
+        /** A long network name is shortened so the chips never run into the clock. */
+        fun shortName(ssid: String): String = if (ssid.length <= MAX_NAME) ssid else ssid.take(MAX_NAME - 1).trimEnd() + "…"
+
+        /** AOSP's default thresholds (-88/-77/-66/-55 dBm), used if the system can't rate the signal. */
+        fun levelFromRssi(rssi: Int): Int = listOf(-88, -77, -66, -55).count { rssi >= it }
     }
 }

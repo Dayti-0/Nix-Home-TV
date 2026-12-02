@@ -7,17 +7,20 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <!-- Implied by the location permission (Wi-Fi name only); TVs have no location hardware. -->
     <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
 
     <!-- Only for the settings backup in /sdcard/AuraTV on Android 9 and older. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
-    <!-- Home's Wi-Fi chip: reads whether you're online and the network's name. Read-only. -->
+    <!-- Home's network chip: whether you're online, the Wi-Fi network's name and signal. Read-only. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- Android 8.1+ shows the Wi-Fi network's name only to apps with location permission. Aura uses it
-         for the chip's label and nothing else; it never reads or requests a location. -->
+    <!-- Android shows the Wi-Fi network's name only to apps with location permission (precise from
+         Android 10). NixTV Home uses it for the chip's label and nothing else; it never reads a location. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!-- Only the screensaver's photo-of-the-day download uses the network (Bing or NASA); the
          launcher itself never does. Choosing "Aura wallpapers (offline)" turns it off entirely. -->

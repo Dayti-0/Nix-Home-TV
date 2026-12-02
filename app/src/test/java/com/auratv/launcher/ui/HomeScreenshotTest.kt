@@ -283,6 +283,57 @@ class HomeScreenshotTest {
         controller.pause().stop().destroy()
     }
 
+    private fun chips(v: View): List<ChipButton> = when (v) {
+        is ChipButton -> listOf(v)
+        is android.view.ViewGroup -> (0 until v.childCount).flatMap { chips(v.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun connectWifi(ssid: String, rssi: Int) {
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+        shadowOf(cm).setActiveNetworkInfo(org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+            android.net.NetworkInfo.DetailedState.CONNECTED, android.net.ConnectivityManager.TYPE_WIFI, 0, true,
+            android.net.NetworkInfo.State.CONNECTED))
+        val info = org.robolectric.shadows.ShadowWifiInfo.newInstance()
+        shadowOf(info).setSSID(ssid)
+        shadowOf(info).setRssi(rssi)
+        shadowOf(ctx.getSystemService(android.net.wifi.WifiManager::class.java)).setConnectionInfo(info)
+    }
+
+    @Test fun wifiChipShowsTheNetworkNameAndRealSignalBars() {
+        tvMode()
+        installApp("org.exemple.films", "Films Plus")
+        shadowOf(ctx).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+        shadowOf(ctx.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(true)
+        connectWifi("Maison", -60)
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(1500)
+        val chip = chips(a.window.decorView).single { it.glyph == ChipButton.ICON_WIFI }
+        assertEquals("le nom du réseau au lieu de « Wi-Fi »", "Maison", chip.text)
+        assertEquals("bon signal : 3 barres sur 4", 3, chip.level)
+        // Android annonce un signal plus faible : les barres suivent sans attendre.
+        a.sendBroadcast(Intent(android.net.wifi.WifiManager.RSSI_CHANGED_ACTION).putExtra(android.net.wifi.WifiManager.EXTRA_NEW_RSSI, -84))
+        settle(300)
+        assertEquals("signal faible : 1 barre", 1, chip.level)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun withoutLocationPermissionTheChipSaysWifiAndExplainsOnce() {
+        tvMode()
+        installApp("org.exemple.films", "Films Plus")
+        connectWifi("<unknown ssid>", -60) // ce que voit une appli sans l'autorisation
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(1500)
+        assertEquals("Wi-Fi", chips(a.window.decorView).single { it.glyph == ChipButton.ICON_WIFI }.text)
+        fun texts(v: View): List<String> = if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+            else listOfNotNull((v as? android.widget.TextView)?.text?.toString())
+        assertTrue("l'explication avant la demande d'Android", texts(a.window.decorView).contains(NetworkChip.HEADING))
+        controller.pause().stop().destroy()
+    }
+
     @Test fun homeWithoutNixTvHasNoNixRows() {
         tvMode()
         listOf("org.exemple.films" to "Films Plus", "org.exemple.musique" to "Musique").forEach { (p, l) -> installApp(p, l) }

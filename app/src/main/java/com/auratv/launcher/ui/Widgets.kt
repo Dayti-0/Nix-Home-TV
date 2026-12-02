@@ -132,6 +132,9 @@ class ChipButton(context: Context, icon: Int, text: String) : View(context) {
     /** The network chip switches between Wi-Fi, Ethernet and offline. */
     var glyph: Int = icon
         set(v) { if (field != v) { field = v; invalidate() } }
+    /** Wi-Fi signal on Android's own 0–4 scale (dot, then three arcs light up); -1 = unknown, all lit. */
+    var level: Int = -1
+        set(v) { if (field != v) { field = v; invalidate() } }
 
     init {
         isFocusable = true
@@ -201,15 +204,26 @@ class ChipButton(context: Context, icon: Int, text: String) : View(context) {
                 }
             }
             ICON_WIFI, ICON_OFFLINE -> {
-                p.style = Paint.Style.STROKE
+                // Element i (0 = dot, 1–3 = arcs) is lit when the signal level is above i, like
+                // Android's own Wi-Fi indicator; unlit ones stay faint so the shape still reads.
+                val offline = glyph == ICON_OFFLINE
+                val dim = Style.withAlpha(ink, Color.alpha(ink) * 30 / 100)
+                fun tone(i: Int) = if (!offline && (level < 0 || i < level)) ink else dim
                 val cx = x + s / 2; val cy = y + s * 0.92f
+                p.style = Paint.Style.STROKE
                 for (k in 1..3) {
                     val rad = s * 0.28f * k
+                    p.color = tone(k)
                     c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 225f, 90f, false, p)
                 }
-                if (glyph == ICON_OFFLINE) c.drawLine(x + s * 0.05f, y + s * 0.1f, x + s * 0.95f, y + s, p)
                 p.style = Paint.Style.FILL
+                p.color = tone(0)
                 c.drawCircle(cx, cy - s * 0.04f, s * 0.08f, p)
+                if (offline) {
+                    p.color = ink
+                    p.style = Paint.Style.STROKE
+                    c.drawLine(x + s * 0.05f, y + s * 0.1f, x + s * 0.95f, y + s, p)
+                }
             }
             ICON_ETHERNET -> {
                 // Câble réseau : une box reliée à trois prises.
