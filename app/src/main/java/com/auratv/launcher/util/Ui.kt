@@ -21,6 +21,13 @@ object Dp {
 val Int.dp: Int get() = (this * Dp.density + 0.5f).toInt()
 val Float.dp: Float get() = this * Dp.density
 
+/**
+ * "mercredi 2 décembre": NixTV Home is in French whatever the TV's language. TextClock follows the
+ * system language (Android resets the app's default locale), so dates are formatted here instead.
+ */
+fun frenchDate(pattern: String, now: Long = System.currentTimeMillis()): String =
+    java.text.SimpleDateFormat(pattern, java.util.Locale.FRANCE).format(java.util.Date(now))
+
 /** TV text is laid out in dp (not sp) so a large system font scale can't break the 10-foot layout. */
 fun TextView.sizeDp(v: Float) = setTextSize(TypedValue.COMPLEX_UNIT_DIP, v)
 

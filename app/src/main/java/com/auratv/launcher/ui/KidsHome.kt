@@ -13,7 +13,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextClock
 import android.widget.TextView
 import com.auratv.launcher.R
 import java.util.TimeZone
@@ -32,9 +31,7 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         includeFontPadding = false
         visibility = if (activity.prefs.showClock) View.VISIBLE else View.GONE
     }
-    private val date = TextClock(activity).apply {
-        format12Hour = "EEEE, d MMMM"
-        format24Hour = format12Hour
+    private val date = TextView(activity).apply {
         isAllCaps = true
         sizeDp(13f)
         letterSpacing = .08f
@@ -154,6 +151,7 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         val now = System.currentTimeMillis()
         val minute = (((now + TimeZone.getDefault().getOffset(now)) / 60_000L) % 1440).toInt()
         val hour = minute / 60
+        if (date.visibility == View.VISIBLE) date.text = com.auratv.launcher.util.frenchDate("EEEE, d MMMM", now)
         if (clock.visibility == View.VISIBLE && minute != clockMinute) {
             if (clockMinute < 0) use24Hours = when (activity.prefs.clockFormat) {
                 1 -> false

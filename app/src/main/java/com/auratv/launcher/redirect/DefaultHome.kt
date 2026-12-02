@@ -22,13 +22,15 @@ object DefaultHome {
         ctx.packageManager.resolveActivity(homeIntent(), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
     } catch (_: Exception) { null }
 
-    /** Android 10+ answers through the Home role (immune to package visibility); older ones by resolving Home. */
-    fun isAuraHome(ctx: Context): Boolean {
-        if (roleAvailable(ctx)) try {
-            return roleManager(ctx)!!.isRoleHeld(ROLE_HOME)
-        } catch (_: Exception) {}
-        return resolvedHomePackage(ctx) == ctx.packageName
-    }
+    /**
+     * The Home key really opens NixTV Home. Holding the Home role is not enough: Google's TV launchers
+     * declare a priority-2 Home filter that still wins (seen on Android TV 14).
+     */
+    fun isAuraHome(ctx: Context): Boolean = resolvedHomePackage(ctx) == ctx.packageName
+
+    private fun roleHeld(ctx: Context): Boolean = roleAvailable(ctx) && try {
+        roleManager(ctx)?.isRoleHeld(ROLE_HOME) == true
+    } catch (_: Exception) { false }
 
     private fun roleManager(ctx: Context): android.app.role.RoleManager? =
         if (Build.VERSION.SDK_INT >= 29) ctx.getSystemService(android.app.role.RoleManager::class.java) else null
@@ -44,9 +46,10 @@ object DefaultHome {
     fun route(ctx: Context): DefaultHomePolicy.Route {
         val resolved = resolvedHomePackage(ctx)
         return DefaultHomePolicy.route(
-            auraIsHome = isAuraHome(ctx),
+            auraIsHome = resolved == ctx.packageName,
             fireOs = HomeRedirect.isFireOs(ctx),
             roleAvailable = roleAvailable(ctx),
+            roleHeld = roleHeld(ctx),
             homeSettingsAvailable = resolves(ctx, Intent(Settings.ACTION_HOME_SETTINGS)),
             chooserWouldShow = DefaultHomePolicy.isChooser(resolved),
         )
@@ -92,10 +95,12 @@ object DefaultHomePolicy {
     /** Android's chooser (ResolverActivity) lives in the "android" package. */
     fun isChooser(resolvedPackage: String?) = resolvedPackage == "android"
 
-    fun route(auraIsHome: Boolean, fireOs: Boolean, roleAvailable: Boolean,
+    fun route(auraIsHome: Boolean, fireOs: Boolean, roleAvailable: Boolean, roleHeld: Boolean,
               homeSettingsAvailable: Boolean, chooserWouldShow: Boolean): Route = when {
         auraIsHome -> Route.ALREADY_HOME
         fireOs -> Route.FIRE_TV
+        // The role is already ours, yet Home opens the TV's own launcher: asking again can't help.
+        roleHeld -> Route.COMPUTER
         roleAvailable -> Route.ROLE
         homeSettingsAvailable -> Route.HOME_SETTINGS
         chooserWouldShow -> Route.CHOOSER

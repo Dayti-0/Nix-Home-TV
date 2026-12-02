@@ -34,6 +34,7 @@ class AuraDreamService : DreamService() {
     private lateinit var wall: WallpaperView
     private lateinit var title: TextView
     private lateinit var credit: TextView
+    private lateinit var date: TextView
     private val catalog by lazy { WallpaperCatalog(this) }
     private var items: List<Pair<String, ScreensaverPhotos.Cached?>> = emptyList()
     private var index = 0
@@ -65,9 +66,9 @@ class AuraDreamService : DreamService() {
             val f = if (is24) "HH:mm" else "h:mm"
             format12Hour = f; format24Hour = f
         }
-        val date = TextClock(this).apply {
+        date = TextView(this).apply {
             sizeDp(13f); typeface = Style.MEDIUM; letterSpacing = 0.2f; isAllCaps = true; setTextColor(Color.argb(220, 255, 255, 255))
-            format12Hour = "EEEE  d MMMM"; format24Hour = "EEEE  d MMMM"
+            text = com.auratv.launcher.util.frenchDate("EEEE  d MMMM")
         }
         val left = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -128,6 +129,7 @@ class AuraDreamService : DreamService() {
 
     private fun showNext(animate: Boolean) {
         Bg.main.removeCallbacks(next)
+        date.text = com.auratv.launcher.util.frenchDate("EEEE  d MMMM") // a new day while dreaming
         val item = items.getOrNull(index) ?: return
         index = (index + 1) % items.size.coerceAtLeast(1)
         val t = ++token

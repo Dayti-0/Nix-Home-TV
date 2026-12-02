@@ -5,6 +5,11 @@
 Code de version 109. Contrat NixTV inchangé (version 2.1).
 
 - La bannière de l’appli (liste d’applis de la télé) affiche « NIXTV HOME » et non plus « GLOWHOME TV ».
+- Vérifié sur un vrai système Android TV 14 (émulateur), qui a révélé :
+  - NixTV Home se croyait l’écran d’accueil dès qu’il avait le rôle « Accueil », alors que la touche Accueil ouvrait encore le lanceur Google (filtre prioritaire) : il propose désormais la bonne solution (`tv-cleanup --replace-home`, vérifié), et `aura-setup --set-home` le signale aussi ;
+  - la date s’affichait dans la langue de la télé (« WEDNESDAY ») : elle est toujours en français ;
+  - au premier démarrage, fermer la proposition « écran d’accueil » pouvait laisser le focus sur « Ajouter » en bout de rangée ;
+  - le grand fond flouté d’une bannière blanche éblouissait : sa luminosité est plafonnée.
 - Les cartes NixTV ne sont plus recréées à chaque mise à jour de NixTV : la carte sélectionnée ne rejoue plus son zoom ni son halo.
 - La barre d’avancement reste visible sur la chaîne sélectionnée (elle passait sous le contour).
 - Menu d’une appli : la vignette de l’en-tête n’est plus déformée.

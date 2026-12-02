@@ -64,7 +64,7 @@ class MainActivity : Activity() {
     private lateinit var clockDivider: View
     private var addCell: TileCell? = null
     private lateinit var clock: TextClock
-    private lateinit var date: TextClock
+    private lateinit var date: TextView
     private lateinit var chipApps: ChipButton
     private lateinit var chipWifi: ChipButton
     private lateinit var chipSettings: ChipButton
@@ -495,10 +495,9 @@ class MainActivity : Activity() {
             format12Hour = "a"; format24Hour = ""
         }
         clockDivider = View(this)
-        date = TextClock(this).apply {
+        date = TextView(this).apply {
             sizeDp(12f); typeface = Style.MEDIUM; letterSpacing = 0.2f; includeFontPadding = false
             isAllCaps = true
-            format12Hour = "EEEE  d MMMM"; format24Hour = "EEEE  d MMMM"
         }
         val timeLine = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -827,7 +826,8 @@ class MainActivity : Activity() {
     /** Our own minute tick for the TextClocks (some TVs stop sending ACTION_TIME_TICK). */
     private val clockTicker = MinuteTicker {
         // Re-setting a TextClock's format makes it re-read the time.
-        for (c in listOf(clock, ampm, date)) c.format12Hour = c.format12Hour
+        for (c in listOf(clock, ampm)) c.format12Hour = c.format12Hour
+        date.text = com.auratv.launcher.util.frenchDate("EEEE  d MMMM", com.auratv.launcher.nixtv.NixClock.now())
         // Avancement des programmes : recalculé à l'heure qu'il est, sans relire NixTV.
         if (::channelsRow.isInitialized) {
             for (r in listOf(channelsRow, liveRow)) for (i in 0 until r.cellCount) r.cellAt(i)?.tile?.invalidate()
@@ -1011,6 +1011,8 @@ class MainActivity : Activity() {
             val target = (0 until row.cellCount).mapNotNull { row.cellAt(it) }
                 .firstOrNull { cellKey(it) == focusedKey }
             (target ?: favRow.cellAt(0))?.requestFocus()
+        } else if (firstRealBind && overlays.isNotEmpty()) {
+            lastHomeFocus = null // closing the overlay then focuses the first app, not "Ajouter"
         } else if (overlays.isEmpty() && (currentFocus == null || firstRealBind)) {
             // First run: the app list arrived after onCreate's initial focus attempt.
             favRow.post { if (overlays.isEmpty()) focusHome() }

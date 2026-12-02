@@ -397,9 +397,16 @@ def main():
         extras.append("Usage and overlay access granted. Turn the redirect on in NixTV Home: Settings → System → Home Button.")
     if not info["fire_os"] and info["api"] >= 24 and \
             (args.set_home or ask("   Make NixTV Home the Home app?", sys.stdin.isatty())):
-        out = tv.sh(f"cmd package set-home-activity {ACTIVITY}")
-        extras.append(("NixTV Home is now the Home app." if "Success" in out or not out else f"Setting Home failed: {out}")
-                      + f" To undo: adb -s {tv.serial} shell cmd package set-home-activity {info['home']}")
+        tv.sh(f"cmd package set-home-activity {ACTIVITY}")
+        # What the Home key really opens: Google's TV launchers keep winning with a priority-2 filter.
+        now = tv.sh("cmd package resolve-activity --brief -a android.intent.action.MAIN "
+                    "-c android.intent.category.HOME").splitlines()
+        if now and now[-1].strip() == ACTIVITY:
+            extras.append("NixTV Home is now the Home app."
+                          f" To undo: adb -s {tv.serial} shell cmd package set-home-activity {info['home']}")
+        else:
+            extras.append(f"Home still opens {now[-1].strip() if now else 'another app'}: this TV's own home screen always wins. "
+                          f"Run tools/tv-cleanup {tv.serial} --apply --replace-home to turn it off (reversible).")
     for e in extras:
         say(f"   {e}")
 

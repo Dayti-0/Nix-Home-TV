@@ -9,9 +9,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DefaultHomePolicyTest {
-    private fun route(home: Boolean = false, fire: Boolean = false, role: Boolean = false,
+    private fun route(home: Boolean = false, fire: Boolean = false, role: Boolean = false, held: Boolean = false,
                       settings: Boolean = false, chooser: Boolean = false) =
-        DefaultHomePolicy.route(home, fire, role, settings, chooser)
+        DefaultHomePolicy.route(home, fire, role, held, settings, chooser)
 
     @Test fun alreadyHomeWinsOverEverything() {
         assertEquals(Route.ALREADY_HOME, route(home = true, fire = true, role = true, settings = true, chooser = true))
@@ -33,6 +33,12 @@ class DefaultHomePolicyTest {
         assertNull(DefaultHomePolicy.prompt(Route.COMPUTER).goLabel)
         assertTrue(DefaultHomePolicy.prompt(Route.COMPUTER).message.contains("--set-home"))
         assertTrue(DefaultHomePolicy.prompt(Route.COMPUTER).message.contains("--replace-home"))
+    }
+
+    @Test fun roleAlreadyHeldWhileHomeOpensTheTvLauncherNeedsTheComputer() {
+        // Android TV 14: the HOME role is ours, yet the stock launcher's priority-2 filter still wins.
+        assertEquals(Route.COMPUTER, route(role = true, held = true, settings = true, chooser = true))
+        assertEquals(Route.ALREADY_HOME, route(home = true, role = true, held = true))
     }
 
     @Test fun chooserIsTheAndroidResolver() {
