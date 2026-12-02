@@ -148,12 +148,12 @@ internal class NetworkChip(
         private const val ASKED_LOCATION = "asked_wifi_location_on"
         private const val MAX_NAME = 22
 
-        const val HEADING = "Afficher le nom de votre Wi-Fi ?"
+        const val HEADING = "Afficher le nom de votre Wi-Fi\u00A0?"
         const val MESSAGE = "Android ne donne le nom du réseau Wi-Fi qu’aux applis autorisées à accéder à la position. " +
             "NixTV Home s’en sert uniquement pour afficher ce nom sur l’accueil et n’utilise jamais votre position.\n" +
-            "Si Android vous laisse choisir, prenez la position exacte : avec la position approximative, le nom reste caché. " +
-            "Vous pouvez aussi passer : le bouton affichera simplement « Wi-Fi »."
-        const val LOCATION_MESSAGE = "La localisation de la télé est désactivée : Android cache alors le nom du réseau Wi-Fi " +
+            "Si Android vous laisse choisir, prenez la position exacte\u00A0: avec la position approximative, le nom reste caché. " +
+            "Vous pouvez aussi passer\u00A0: le bouton affichera simplement «\u00A0Wi-Fi\u00A0»."
+        const val LOCATION_MESSAGE = "La localisation de la télé est désactivée\u00A0: Android cache alors le nom du réseau Wi-Fi " +
             "à toutes les applis. Activez-la dans les réglages de la télé pour le voir sur l’accueil " +
             "(NixTV Home n’utilise jamais votre position)."
 

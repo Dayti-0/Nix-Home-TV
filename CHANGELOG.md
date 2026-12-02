@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.11 — Typographie (2026-12-02)
+
+Code de version 111. Contrat NixTV inchangé (version 2.1).
+
+- Les « ? », « : » et guillemets ne se retrouvent plus seuls en début ou en fin de ligne (espaces insécables), notamment dans la demande du nom du Wi-Fi.
+- « Applis masquées » donne le vrai nom de l’option du menu (« Masquer de l’accueil »).
+
 ## 1.0.10 — Sans mode enfants (2026-12-02)
 
 Code de version 110. Contrat NixTV inchangé (version 2.1).

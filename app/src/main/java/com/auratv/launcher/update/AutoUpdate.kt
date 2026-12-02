@@ -72,7 +72,7 @@ object AutoUpdate {
         val before = p.sp.getString(KEY_LAST_VERSION, "").orEmpty()
         if (before == current) return null
         p.sp.edit().putString(KEY_LAST_VERSION, current).apply()
-        return if (before.isNotEmpty() && compare(current, before) > 0) "NixTV Home a été mis à jour : version $current" else null
+        return if (before.isNotEmpty() && compare(current, before) > 0) "NixTV Home a été mis à jour\u00A0: version $current" else null
     }
 
     /** Dernière version lancée sur cette télé (propre à la télé, hors sauvegardes). */
@@ -110,7 +110,7 @@ object AutoUpdate {
                 install(app, apk, r.version)
             } catch (e: Exception) {
                 Log.w(TAG, "mise à jour impossible : ${e.javaClass.simpleName} ${e.message}")
-                say("Mise à jour impossible : vérifiez la connexion")
+                say("Mise à jour impossible\u00A0: vérifiez la connexion")
             } finally {
                 running.set(false)
             }
