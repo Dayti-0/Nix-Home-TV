@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.12 — Rangées toujours à jour, lien Downloader (2026-12-02)
+
+Code de version 112. Contrat NixTV inchangé (version 2.1).
+
+- **Lien permanent pour l’appli Downloader** : `https://github.com/Dayti-0/glowhome-tv-launcher/releases/latest/download/NixTVHome.apk` donne toujours la dernière version (chaque version publiée contient désormais aussi `NixTVHome.apk`).
+- **Rangées NixTV à jour** : au retour sur l’accueil, une rangée vidée entre-temps (dernier favori retiré, NixTV désinstallé) disparaît au lieu de rester affichée. À la fin d’un programme ou d’un match affiché, NixTV est relu : la chaîne montre le programme suivant même si NixTV, gelé en arrière-plan, n’a pas prévenu. Au démarrage, les chaînes arrivent plus tôt (lues à côté des vignettes d’applis, plus après elles).
+- **Météo** : elle se renouvelle même quand l’accueil reste affiché des heures (elle disparaissait au bout de 3 h) ; une ville inconnue est signalée.
+- **Matchs** : plus de pastille vide sans horaire ; un match de demain affiche « DEMAIN 21:00 », un match fini « TERMINÉ ».
+- ▼ depuis les boutons du haut revient sur la carte qu’on avait quittée (et non plus sur la première de la rangée).
+- Après une mise à jour automatique, l’accueil l’annonce une fois : « NixTV Home a été mis à jour : version X ».
+- Paramètres → Système indique quand la dernière recherche de mise à jour a eu lieu ; Paramètres → NixTV distingue « rien à afficher » d’un NixTV trop ancien.
+- Économiseur d’écran : l’heure se tient à jour seule, comme sur l’accueil.
+- Divers : un nom d’appli comme « Cambridge » n’est plus raccourci ; hors ligne, les images NixTV déjà vues restent affichées et le cache se nettoie seul ; restaurer une sauvegarde garde ce qui est propre à la télé (questions déjà posées, profil de la télé) ; sous pression mémoire, les images NixTV sont libérées.
+
 ## 1.0.11 — Typographie (2026-12-02)
 
 Code de version 111. Contrat NixTV inchangé (version 2.1).

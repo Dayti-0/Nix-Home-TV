@@ -9,7 +9,10 @@
 Attention : depuis la 1.0.8, les télés installent d’elles-mêmes la dernière version publiée (au
 démarrage, puis toutes les 6 h ; GitHub `releases/latest`, donc jamais une version préliminaire).
 Ne publier qu’une version testée. Les noms `NixTVHome-X.Y.Z.apk` et `.sha256` sont attendus tels
-quels par la mise à jour automatique.
+quels par la mise à jour automatique. Chaque version contient aussi `NixTVHome.apk` (même fichier,
+nom fixe) pour le lien permanent
+`https://github.com/Dayti-0/glowhome-tv-launcher/releases/latest/download/NixTVHome.apk` (appli
+Downloader).
 
 ## Clé de signature (à faire une fois)
 

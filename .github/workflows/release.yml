@@ -1,7 +1,9 @@
 name: Publication (release/vX.Y.Z)
 
 # Pousser une branche release/v1.2.3 construit NixTV Home et crée la version GitHub v1.2.3
-# avec NixTVHome-1.2.3.apk et son .sha256.
+# avec NixTVHome-1.2.3.apk, son .sha256 et une copie au nom fixe NixTVHome.apk : le lien
+# https://github.com/Dayti-0/glowhome-tv-launcher/releases/latest/download/NixTVHome.apk (code
+# Downloader) donne toujours la dernière version.
 #
 # APK signé (mises à jour sans désinstaller) : ajouter dans Settings › Secrets and variables ›
 # Actions les secrets NIXTV_KEYSTORE_BASE64, NIXTV_KEYSTORE_PASSWORD, NIXTV_KEY_ALIAS et
@@ -90,8 +92,10 @@ jobs:
           ./gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "NixTVHome-${{ steps.v.outputs.version }}.apk"
 
-      - name: Somme SHA-256
-        run: sha256sum "NixTVHome-${{ steps.v.outputs.version }}.apk" > "NixTVHome-${{ steps.v.outputs.version }}.apk.sha256"
+      - name: Somme SHA-256 et copie au nom fixe
+        run: |
+          sha256sum "NixTVHome-${{ steps.v.outputs.version }}.apk" > "NixTVHome-${{ steps.v.outputs.version }}.apk.sha256"
+          cp "NixTVHome-${{ steps.v.outputs.version }}.apk" NixTVHome.apk
 
       - name: Version GitHub
         env:
@@ -109,4 +113,4 @@ jobs:
           > Version préliminaire : APK de debug (pas encore de clé de signature stable). Pour passer à une version signée, il faudra désinstaller celle-ci une fois."
           fi
           gh release create "v$VERSION" $FLAGS --target "$GITHUB_SHA" --title "NixTV Home $VERSION" --notes "$NOTES" \
-            "NixTVHome-$VERSION.apk" "NixTVHome-$VERSION.apk.sha256"
+            "NixTVHome-$VERSION.apk" "NixTVHome-$VERSION.apk.sha256" NixTVHome.apk

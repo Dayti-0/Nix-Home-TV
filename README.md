@@ -41,7 +41,13 @@ de Projectivy sans les remplacer.
 
 Prenez `NixTVHome-X.Y.Z.apk` dans les
 [versions publiées](https://github.com/Dayti-0/glowhome-tv-launcher/releases) et vérifiez-le avec
-le fichier `.sha256`. Ensuite :
+le fichier `.sha256`.
+
+**Avec l’appli Downloader** (Android TV, Fire TV) : saisissez ce lien, qui donne toujours la
+dernière version (ou un code court créé à partir de lui sur go.aftvnews.com) :
+`https://github.com/Dayti-0/glowhome-tv-launcher/releases/latest/download/NixTVHome.apk`
+
+Ensuite :
 
 - **Android TV / LineageOS** : Paramètres → NixTV Home → Système → « Faire de NixTV Home l’écran
   d’accueil », ou bien `adb shell cmd package set-home-activity tv.nixtv.launcher/com.auratv.launcher.ui.MainActivity`.
