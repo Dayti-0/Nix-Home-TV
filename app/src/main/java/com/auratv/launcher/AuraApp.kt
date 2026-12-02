@@ -24,9 +24,7 @@ class AuraApp : Application() {
         prefs = Prefs(this)
         isRedirectProcess = currentProcessName().endsWith(":redirect")
         if (isRedirectProcess) return
-        // Home reads kids-mode state in onCreate; start loading that small file now, off the main
-        // thread, so the first frame never waits on disk for it.
-        getSharedPreferences("family", MODE_PRIVATE)
+        forgetRemovedFeatures()
         tiles = TileCache(this)
         repo = AppRepository(this, prefs)
         repo.tileInvalidator = { tiles.invalidatePackage(it) }
@@ -34,6 +32,25 @@ class AuraApp : Application() {
         repo.registerPackageReceiver()
         forgetLastAppOnStandby()
         com.auratv.launcher.util.StartupTrace.mark("app")
+    }
+
+    /**
+     * The kids mode and the remote button shortcuts are gone: what they stored (kids apps, PIN
+     * verifier and its Keystore key, button mappings) is erased once, so none of it lingers on the
+     * TV or in backups.
+     */
+    private fun forgetRemovedFeatures() {
+        val family = java.io.File(applicationInfo.dataDir, "shared_prefs/family.xml")
+        val stale = REMOVED_KEYS.filter { prefs.sp.contains(it) }
+        if (!family.exists() && stale.isEmpty()) return
+        com.auratv.launcher.util.Bg.apps.execute {
+            // Nothing loads this file any more: deleting it is enough.
+            if (android.os.Build.VERSION.SDK_INT >= 24) deleteSharedPreferences("family") else family.delete()
+            prefs.sp.edit().apply { stale.forEach { remove(it) } }.apply()
+            if (android.os.Build.VERSION.SDK_INT >= 23) try {
+                java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("glowhome.family.pin.v1")
+            } catch (_: Exception) {}
+        }
     }
 
     /**
@@ -63,5 +80,10 @@ class AuraApp : Application() {
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
             tiles.trimMemory()
         }
+    }
+
+    private companion object {
+        val REMOVED_KEYS = listOf("kids_chip", "kids_scenery", "home_button_mappings", "button_mappings",
+            "tried_button", "button_capture_since")
     }
 }

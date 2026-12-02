@@ -9,12 +9,8 @@ import org.junit.Test
 
 class CoverOverlayTest {
     @Test fun backAndEscapeMeanStayOnAmazonHome() {
-        assertEquals(CoverOverlay.KeyAction.STAY_ON_AMAZON, CoverOverlay.keyAction(KeyEvent.KEYCODE_BACK, kidsMode = false))
-        assertEquals(CoverOverlay.KeyAction.STAY_ON_AMAZON, CoverOverlay.keyAction(KeyEvent.KEYCODE_ESCAPE, kidsMode = false))
-    }
-
-    @Test fun kidsModeHasNoWayOutFromTheCover() {
-        assertEquals(CoverOverlay.KeyAction.CONSUME, CoverOverlay.keyAction(KeyEvent.KEYCODE_BACK, kidsMode = true))
+        assertEquals(CoverOverlay.KeyAction.STAY_ON_AMAZON, CoverOverlay.keyAction(KeyEvent.KEYCODE_BACK))
+        assertEquals(CoverOverlay.KeyAction.STAY_ON_AMAZON, CoverOverlay.keyAction(KeyEvent.KEYCODE_ESCAPE))
     }
 
     @Test fun backAfterTheRequestCancelsThatRedirectOnly() {
@@ -26,7 +22,7 @@ class CoverOverlayTest {
 
     @Test fun otherKeysNeverReachTheHiddenAmazonScreen() {
         for (k in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MENU))
-            assertEquals(CoverOverlay.KeyAction.CONSUME, CoverOverlay.keyAction(k, kidsMode = false))
+            assertEquals(CoverOverlay.KeyAction.CONSUME, CoverOverlay.keyAction(k))
     }
 
     @Test fun coverOutlastsFireOsAppSwitchHold() {

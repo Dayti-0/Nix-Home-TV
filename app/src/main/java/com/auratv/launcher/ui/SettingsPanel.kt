@@ -48,8 +48,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     class Choice(val title: String, val options: List<String>, val get: () -> Int, val set: (Int) -> Unit, val sub: String? = null) : Item()
     class Nav(val title: String, val sub: () -> String? = { null }, val open: () -> Unit) : Item()
     class Action(val title: String, val sub: String? = null, val value: String? = null, val icon: Int? = null, val run: () -> Unit) : Item()
-    class RemoteChoices(val direct: () -> Unit, val branded: () -> Unit) : Item()
-    class Guide(val title: String, val instruction: String) : Item()
     class Info(val title: String, val value: String) : Item()
     class Pick(val title: String, val sub: String?, val selected: Boolean,
                val thumb: (((Bitmap?) -> Unit) -> Unit)?, val run: () -> Unit) : Item()
@@ -71,8 +69,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         SectionDef("Applis", R.drawable.ic_apps) { appsPage() },
         SectionDef("Disposition", R.drawable.ic_layout) { layoutPage() },
         SectionDef("Système", R.drawable.ic_system) { systemPage() },
-        SectionDef("Mode enfants", R.drawable.ic_chip_kids) { kidsPage() },
-        SectionDef("Télécommande", R.drawable.ic_remote) { remotePage() },
         SectionDef("À propos", R.drawable.ic_about) { aboutPage() },
     )
     private var section = 0
@@ -189,12 +185,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         render(focusFirst = false)
     }
 
-    /** Opens the Kids Mode page (from the Kids Mode chip on Home before any kids apps are chosen). */
-    fun openKidsMode() {
-        val i = sections.indexOfFirst { it.title == "Mode enfants" }
-        if (i >= 0) showSection(i)
-    }
-
     /** Opens System → Home Button directly (from the first-start prompt on Fire TV). */
     fun openHomeButton() {
         val i = sections.indexOfFirst { it.title == "Système" }
@@ -261,7 +251,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         pageToken++
         crumb.text = when {
             stack.size <= 1 -> ""
-            sections[section].title == "Télécommande" -> stack.first().title.uppercase()
             else -> stack.dropLast(1).joinToString("  ›  ") { it.title }.uppercase()
         }
         crumb.visibility = if (stack.size > 1) View.VISIBLE else View.GONE
@@ -310,27 +299,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     private fun lp(top: Int = 0) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         .apply { topMargin = top; bottomMargin = 2.dp }
-
-    private fun remoteCard(icon: Int, label: String, hint: String, fill: Int, open: () -> Unit) =
-        LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            isFocusable = true
-            setPadding(16.dp, 15.dp, 16.dp, 15.dp)
-            fun outline(focused: Boolean) = familySurface(fill, if (focused) Style.accent else Style.theme.panelStroke, 14)
-            background = outline(false)
-            setOnFocusChangeListener { _, focused -> background = outline(focused) }
-            setOnClickListener { open() }
-            addView(ImageView(ctx).apply { setImageResource(icon); setColorFilter(Style.theme.text) },
-                LinearLayout.LayoutParams(25.dp, 25.dp))
-            addView(TextView(ctx).apply {
-                text = label
-                sizeDp(18f)
-                typeface = Style.MEDIUM
-                setTextColor(Style.theme.text)
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12.dp })
-            addView(TextView(ctx).apply { text = hint; sizeDp(14f); setTextColor(Style.theme.textDim) },
-                LinearLayout.LayoutParams(-1, -2).apply { topMargin = 4.dp })
-        }
 
     private fun makeView(item: Item): View = when (item) {
         is Section -> TextView(ctx).apply {
@@ -389,39 +357,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                 thumb.setColorFilter(Style.theme.text)
             }
             setOnClickListener { item.run() }
-        }
-        is RemoteChoices -> LinearLayout(ctx).apply {
-            layoutParams = lp(12.dp)
-            val direct = remoteCard(R.drawable.ic_remote, "Changer un bouton sur NixTV Home",
-                "Ouvrir une appli d’un bouton quand vous êtes sur l’accueil.", 0xff26364b.toInt(), item.direct)
-            val branded = remoteCard(R.drawable.ic_app_redirect, "Rediriger un bouton d’appli",
-                "Pour les boutons comme Netflix qui ouvrent directement une appli.", 0xff303249.toInt(), item.branded)
-            addView(direct, LinearLayout.LayoutParams(0, -1, 1f))
-            addView(branded, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = 12.dp })
-        }
-        is Guide -> LinearLayout(ctx).apply {
-            layoutParams = lp().apply { bottomMargin = 8.dp }
-            background = Style.panelBackground(14f)
-            setPadding(16.dp, 12.dp, 16.dp, 12.dp)
-            gravity = Gravity.CENTER_VERTICAL
-            addView(ImageView(ctx).apply {
-                setImageResource(R.drawable.ic_remote)
-                setColorFilter(Style.accent)
-            }, LinearLayout.LayoutParams(32.dp, 40.dp).apply { rightMargin = 16.dp })
-            addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(TextView(ctx).apply {
-                    text = item.title
-                    typeface = Style.MEDIUM
-                    sizeDp(18f)
-                    setTextColor(Style.theme.text)
-                })
-                addView(TextView(ctx).apply {
-                    text = item.instruction
-                    sizeDp(15f)
-                    setTextColor(Style.theme.textDim)
-                })
-            }, LinearLayout.LayoutParams(0, -2, 1f))
         }
         is Info -> MenuRow(ctx).apply {
             layoutParams = lp()
@@ -551,7 +486,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                 p.wallpaperType = if (it == 1) Prefs.TYPE_GLOW else Prefs.TYPE_SOLID
                 activity.wallpaper.refresh(); activity.applyAppearance()
             }, "Uni est le plus léger ; la lueur prend la couleur de l’appli sélectionnée"),
-            Toggle("Bouton Mode enfants", "Sur l’accueil, à côté de Paramètres", { p.showKidsChip }, { p.showKidsChip = it; activity.applyAppearance() }),
         )
     }
 
@@ -597,52 +531,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             }
         }
     }
-
-    private fun kidsPage() = Page("Mode enfants") {
-        val family = activity.family
-        val chosen = activity.repo.apps.count { it.packageName in family.allowed }
-        listOf(
-            Action("Lancer le mode enfants", "N’affiche que les applis choisies. Sortie avec votre code.") {
-                // Nothing chosen yet: go straight to the list instead of only saying so.
-                if (chosen > 0) activity.startKidsMode()
-                else { activity.toast("Choisissez d’abord les applis visibles par les enfants"); push(kidsAppsPage()) }
-            },
-            Nav("Applis visibles par les enfants", { "$chosen choisie(s)" }) { push(kidsAppsPage()) },
-            Choice("Décor", listOf("Automatique", "Jour", "Nuit"), { p.kidsScenery },
-                { p.kidsScenery = it }, "Automatique : jour de 6 h à 18 h sur cette télé."),
-            Action("Choisir ou changer le code", "Code oublié ? Réinstallez NixTV Home pour effacer ses données.") {
-                val choose = { activity.pin.set { reload() } }
-                if (family.hasPin) activity.pin.verify(choose) else choose()
-            },
-            Toggle("Code pour les réglages", "Verrouille aussi les réglages en mode normal.", { family.lockSettings }) { on ->
-                val save = { family.lockSettings = on; reload() }
-                if (family.hasPin) activity.pin.verify(save) else activity.pin.set(save)
-            }
-        )
-    }
-
-    private fun kidsAppsPage() = Page("Applis visibles par les enfants") {
-        val family = activity.family
-        val selected = family.allowed
-        AppOrdering.sortForAllApps(activity.repo.apps, 0).map { app ->
-            Pick(app.label, null, app.packageName in selected, null) {
-                family.allowed = if (app.packageName in selected) selected - app.packageName else selected + app.packageName
-                reload()
-            }
-        }
-    }
-
-    fun resumeRemoteSetup() {
-        showSection(sections.indexOfFirst { it.title == "Télécommande" })
-        remoteButtons.resumeSetup()
-    }
-
-    private fun remotePage(): Page = remoteButtons.page()
-
-    internal val remoteButtons = RemoteButtons(activity, ::push, { stack.lastOrNull() }, {
-        showSection(sections.indexOfFirst { it.title == "Télécommande" })
-        focusContent()
-    }, ::reload)
 
     private fun layoutPage() = Page("Disposition") {
         val items = ArrayList<Item>()
@@ -697,7 +585,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         items += Action("Restaurer une sauvegarde", "Choisir un fichier de réglages") { push(backupPage(false)) }
         items += Action("Réinitialiser NixTV Home", "Thème, fond, favoris : tout") {
             activity.openOverlay(ConfirmOverlay(activity, "Réinitialiser NixTV Home ?",
-                "Tous les réglages, favoris et applis masquées reviennent par défaut. Les images importées sont gardées.",
+                "Tous les réglages, favoris et applis masquées reviennent par défaut.",
                 listOf("Tout réinitialiser" to { activity.resetAll() }, "Annuler" to {})))
         }
         items

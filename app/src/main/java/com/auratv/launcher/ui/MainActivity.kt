@@ -39,10 +39,7 @@ import com.auratv.launcher.update.AutoUpdate
 
 class MainActivity : Activity() {
 
-    val family by lazy { com.auratv.launcher.settings.FamilySettings(this) }
-    val pin by lazy { FamilyPin(this, family) }
     internal val backup = BackupFlow(this)
-    private var kidsHome: KidsHome? = null
 
     lateinit var prefs: Prefs
     lateinit var repo: AppRepository
@@ -65,10 +62,8 @@ class MainActivity : Activity() {
     private lateinit var date: TextView
     private lateinit var chipApps: ChipButton
     private lateinit var chipWifi: ChipButton
-    /** Normal Home only (kids mode has no network chip). */
-    private var network: NetworkChip? = null
+    private lateinit var network: NetworkChip
     private lateinit var chipSettings: ChipButton
-    private lateinit var chipKids: ChipButton
     private lateinit var heroTitle: TextView
     private lateinit var hint: TextView
     private val glowColors = HashMap<String, Int>()
@@ -99,16 +94,14 @@ class MainActivity : Activity() {
     private var nix = com.auratv.launcher.nixtv.NixSnapshot.EMPTY
     private val nixCells = HashMap<String, TileCell>()
     private var heroItem: com.auratv.launcher.nixtv.NixItem? = null
-    /** Backdrop and channel preview behind the title (normal Home only, not kids mode). */
+    /** Backdrop and channel preview behind the title. */
     private var hero: NixHero? = null
     private var homeVisible = false
     /** Accueil au premier plan (entre onResume et onPause) : les animations n'ont de sens qu'alors. */
     private var homeResumed = false
     private var recentsToken = 0
 
-    private var consumedShortcut = KeyEvent.KEYCODE_UNKNOWN
-    private var setupLeftAt = 0L
-    private val remoteSetup get() = (overlays.lastOrNull() as? SettingsPanel)?.remoteButtons
+    private var consumedAppsKey = KeyEvent.KEYCODE_UNKNOWN
     private val overlays = ArrayList<Overlay>()
     /** The overlay on top (settings, a menu…), or null on plain Home. */
     internal val topOverlay: Overlay? get() = overlays.lastOrNull()
@@ -135,12 +128,9 @@ class MainActivity : Activity() {
     private var wallpaperShown = false
 
     private val appsListener = AppRepository.Listener {
-        val kids = kidsHome
-        if (kids != null) kids.bind() else {
-            rebuildHome()
-            refreshRecents()
-            nixSource.load() // NixTV installé, mis à jour ou désinstallé
-        }
+        rebuildHome()
+        refreshRecents()
+        nixSource.load() // NixTV installé, mis à jour ou désinstallé
     }
 
     // =====================================================================
@@ -165,26 +155,11 @@ class MainActivity : Activity() {
         }
         resources.configuration.let { builtDensityDpi = it.densityDpi; builtWidthDp = it.screenWidthDp; builtHeightDp = it.screenHeightDp }
 
-        val kidsMode = family.active
-        repo.setAllowedPackages(if (kidsMode) family.allowed else null)
-        if (kidsMode) {
-            repo.loadCached()
-            val kids = KidsHome(this)
-            kidsHome = kids
-            setContentView(kids)
-            kids.bind()
-            repo.addListener(appsListener)
-            repo.refresh()
-            HomeRedirect.apply(this, prefs)
-            noteRedirectArrival(intent)
-            return
-        }
-
         val trace = com.auratv.launcher.util.StartupTrace
         trace.mark("activity")
         setContentView(buildViews())
         hero = NixHero(this, heroBackdrop,
-            previewAllowed = { homeVisible && overlays.isEmpty() && kidsHome == null && !family.active },
+            previewAllowed = { homeVisible && overlays.isEmpty() },
             keyOf = ::cellKey)
         network = NetworkChip(this, chipWifi) { checkForUpdate() }
         trace.mark("views")
@@ -211,7 +186,7 @@ class MainActivity : Activity() {
         // The Home-button service lives in its own process; (re)apply the saved configuration.
         HomeRedirect.apply(this, prefs)
         noteRedirectArrival(intent)
-        if (intent.action == Intent.ACTION_ALL_APPS) handleShortcut(RemoteKeys.APPS, true) else resumeButtonSetup(intent)
+        if (intent.action == Intent.ACTION_ALL_APPS) handleAppsKey(true)
         // First start: offer to make NixTV Home the Home app, once Home has drawn and settled.
         homePrompt.scheduleFirstStart()
     }
@@ -224,13 +199,13 @@ class MainActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && kidsHome == null) homePrompt.onWindowFocused()
+        if (hasFocus) homePrompt.onWindowFocused()
     }
 
     override fun onResume() {
         super.onResume()
         homeResumed = true
-        if (kidsHome == null) AutoUpdate.onHomeResumed(this)
+        AutoUpdate.onHomeResumed(this)
     }
 
     override fun onPause() {
@@ -245,23 +220,16 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Bg.main.removeCallbacks(keepLight) // back on Home within a few seconds: leave everything as it was
-        // Kids mode updates too: silently on Android 12+, otherwise Android's prompt waits for normal Home.
-        if (kidsHome != null) { checkForUpdate(); return }
         clockTicker.start()
         homeVisible = true
         nixSource.start(nixListener)
         refreshWeather()
-        // A locked panel kept open for button setup closes if nobody returns within the setup window.
-        val awayFor = SystemClock.elapsedRealtime() - setupLeftAt
-        if (setupLeftAt != 0L && family.lockSettings && awayFor !in 0L..SETUP_RETURN_MS)
-            while (overlays.isNotEmpty()) closeOverlay(overlays.last(), animate = false)
-        setupLeftAt = 0L
-        remoteSetup?.returned()
         wallpaper.onStart()
         noteUserActivity() // motion runs again for a while whenever Home comes back
         refreshRecents()
         // Also when the network comes back: a TV that just woke up often connects after Home appears.
-        network?.start()
+        network.start()
+        checkForUpdate()
         // Screensaver photos are fetched only if Aura is actually the TV's chosen screensaver.
         if (com.auratv.launcher.screensaver.ScreensaverPhotos.isChosenScreensaver(this))
             com.auratv.launcher.screensaver.ScreensaverPhotos.refreshIfStale(this, prefs)
@@ -279,18 +247,11 @@ class MainActivity : Activity() {
         homeVisible = false
         stopPreview()
         if (prefs.keepTvLight) Bg.main.postDelayed(keepLight, 4_000)
-        pin.dismiss()
         clockTicker.stop()
-        if (kidsHome != null) return
-        // Button setup sends you to another app and back; keep its page so the step isn't lost.
-        val awaitingSetup = remoteSetup?.expectingReturn() == true
-        remoteSetup?.leaving()
-        if (awaitingSetup) setupLeftAt = SystemClock.elapsedRealtime()
-        else if (family.lockSettings) while (overlays.isNotEmpty()) closeOverlay(overlays.last(), animate = false)
         wallpaper.onStop()
         nixSource.stop()
         Bg.main.removeCallbacks(idleMotionPause)
-        network?.stop()
+        network.stop()
     }
 
     override fun onDestroy() {
@@ -326,28 +287,14 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun resumeButtonSetup(intent: Intent): Boolean {
-        if (!intent.hasCategory(Intent.CATEGORY_HOME) || family.lockSettings || overlays.isNotEmpty()) return false
-        val started = prefs.triedButton.getOrNull(2)?.toLongOrNull() ?: prefs.buttonCaptureSince
-        if (System.currentTimeMillis() - started !in 0L..120_000L) return false
-        val panel = SettingsPanel(this)
-        openOverlay(panel)
-        panel.resumeRemoteSetup()
-        return true
-    }
-
     /** Home pressed (via Launcher Hijack or a real HOME intent) while Aura is already running. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         noteRedirectArrival(intent)
-        // Fire OS can redeliver Home after Kids Home is visible and a parent has begun PIN entry.
-        if (kidsHome != null) return
         if (intent.action == Intent.ACTION_ALL_APPS) {
-            handleShortcut(RemoteKeys.APPS, true)
+            handleAppsKey(true)
             return
         }
-        if (remoteSetup?.expectingReturn() == true || resumeButtonSetup(intent)) return
-        pin.dismiss()
         if (moveKey != null) endMove()
         while (overlays.isNotEmpty()) closeOverlay(overlays.last(), animate = false)
         // Touche Accueil (ou retour au lanceur par Accueil, Fire TV comprise) : rangée « Applications ».
@@ -487,18 +434,7 @@ class MainActivity : Activity() {
             isLongClickable = true
             setOnLongClickListener { openSettings(); true }
         }
-        // Kids Mode: one press starts it once kids apps are chosen (leaving it needs the PIN);
-        // before that it opens the Kids Mode settings page.
-        chipKids = ChipButton(this, ChipButton.ICON_KIDS, "Mode enfants").apply {
-            setOnClickListener { openKidsChip() }
-            setOnFocusChangeListener { _, has ->
-                if (moveKey != null) return@setOnFocusChangeListener
-                hint.text = if (kidsReady()) "OK : lancer le mode enfants   ·   En sortir demande votre code"
-                    else "OK : choisir les applis visibles par les enfants"
-                hint.visibility = if (has) View.VISIBLE else View.GONE
-            }
-        }
-        val chips = listOf(chipApps, chipWifi, chipKids, chipSettings)
+        val chips = listOf(chipApps, chipWifi, chipSettings)
         fun neighbour(i: Int, step: Int): View? {
             var j = i + step
             while (j in chips.indices && chips[j].visibility != View.VISIBLE) j += step
@@ -693,7 +629,6 @@ class MainActivity : Activity() {
 
     /** (Re)construit les rangées NixTV ; les cartes déjà là sont réutilisées (pas de clignotement). */
     private fun bindNixRows() {
-        if (kidsHome != null) return
         val show = prefs.nixRows
         val focusedKey = ((currentFocus ?: window.decorView.findFocus()) as? TileCell)?.let { cellKey(it) }
         val hadNix = channelsRow.cellCount + liveRow.cellCount + resumeRow.cellCount > 0
@@ -748,7 +683,6 @@ class MainActivity : Activity() {
     fun nixConnected() = !nix.isEmpty
 
     private fun openNix(item: com.auratv.launcher.nixtv.NixItem) {
-        if (family.active) return
         stopPreview() // avant d'ouvrir NixTV : la connexion doit être libre
         if (com.auratv.launcher.nixtv.NixTvLauncher.open(this, item)) prefs.lastLaunchedKey = "nix:${item.key}"
         else toast("NixTV n’est pas disponible")
@@ -756,7 +690,7 @@ class MainActivity : Activity() {
 
     /** Ambient glow in the focused card's own colour (computed once per app from its artwork). */
     private fun updateGlow(cell: TileCell) {
-        if (kidsHome != null || !wallpaper.isGlow) return
+        if (!wallpaper.isGlow) return
         val key = cellKey(cell)
         val c = glowColors[key] ?: run {
             val b = cell.tile.bitmap ?: return@run null
@@ -835,8 +769,7 @@ class MainActivity : Activity() {
         heroBackdrop.onThemeChanged()
         heroBackdrop.visibility = if (prefs.heroBackdrop) View.VISIBLE else View.GONE
         hint.setTextColor(Style.withAlpha(t.text, 205))
-        chipKids.visibility = if (prefs.showKidsChip) View.VISIBLE else View.GONE
-        listOf(chipApps, chipWifi, chipKids, chipSettings).forEach { it.invalidate() }
+        listOf(chipApps, chipWifi, chipSettings).forEach { it.invalidate() }
         appsHeader.setTextColor(Style.withAlpha(t.text, 205))
         for (h in listOf(favHeader, channelsHeader, resumeHeader, liveHeader)) h.setTextColor(Style.withAlpha(t.text, 205))
         recentsHeader.setTextColor(Style.withAlpha(t.text, 205))
@@ -912,7 +845,7 @@ class MainActivity : Activity() {
         val favCells = favEntries.map { cellFor(it, true) }.toMutableList()
         val add = addCell ?: TileCell(this, null, TileView.KIND_ADD).also { c ->
             c.bindSize(w, h, false)
-            c.setOnClickListener { withSettingsAccess { openOverlay(AllAppsOverlay(this, pickFavorites = true)) } }
+            c.setOnClickListener { openOverlay(AllAppsOverlay(this, pickFavorites = true)) }
             addCell = c
         }
         (add.parent as? ViewGroup)?.removeView(add)
@@ -1005,7 +938,7 @@ class MainActivity : Activity() {
     }
 
     /** ▲ from the top row: the chip closest to the card above which focus was. */
-    private fun nearestChip(x: Float): View = listOf(chipApps, chipWifi, chipKids, chipSettings).filter { it.visibility == View.VISIBLE }.minByOrNull {
+    private fun nearestChip(x: Float): View = listOf(chipApps, chipWifi, chipSettings).filter { it.visibility == View.VISIBLE }.minByOrNull {
         val loc = IntArray(2); it.getLocationInWindow(loc)
         kotlin.math.abs(loc[0] + it.width / 2f - x)
     } ?: chipSettings
@@ -1077,7 +1010,6 @@ class MainActivity : Activity() {
     // =====================================================================
 
     fun launch(e: AppEntry, from: View?) {
-        if (family.active && e.packageName !in family.allowed) return
         if (repo.launch(e, from)) {
             prefs.launchHistory = RecentApps.recordLaunch(prefs.launchHistory, e.packageName)
             prefs.lastLaunchedKey = e.key
@@ -1118,7 +1050,7 @@ class MainActivity : Activity() {
         // Back was pressed on the redirect cover: the user chose Amazon Home after we had asked for
         // GlowHome. That start can't be withdrawn, so step aside now that it has arrived.
         val cover = com.auratv.launcher.redirect.CoverOverlay
-        if (prefs.redirectCover && kidsHome == null && cover.cancelsRedirect(cover.cancelledAt(this), requestedAt)) {
+        if (prefs.redirectCover && cover.cancelsRedirect(cover.cancelledAt(this), requestedAt)) {
             cover.clearCancel(this)
             Log.i(TAG, "redirect arrived after Back on the cover: returning to Amazon Home")
             HomeRedirect.hideCover(this)
@@ -1213,7 +1145,6 @@ class MainActivity : Activity() {
     // =====================================================================
 
     fun openOverlay(o: Overlay) {
-        if (family.active) return
         stopPreview()
         if (overlays.isEmpty()) {
             lastHomeFocus = currentFocus
@@ -1255,42 +1186,9 @@ class MainActivity : Activity() {
         wallpaperView.frozen = overlays.any { it.coversWallpaper }
     }
 
-    internal fun withSettingsAccess(action: () -> Unit) {
-        if (family.active) return
-        if (family.lockSettings && overlays.none { it is SettingsPanel }) pin.verify(action) else action()
-    }
-
-    fun startKidsMode() {
-        val start = {
-            family.active = true
-            tiles.trimMemory()
-            HomeRedirect.apply(this, prefs)
-            recreate()
-        }
-        if (repo.apps.none { it.packageName in family.allowed }) {
-            toast("Choisissez d’abord les applis visibles par les enfants")
-            return
-        }
-        if (family.hasPin) start() else pin.set(start)
-    }
-
-    fun exitKidsMode() = pin.verify {
-        family.active = false
-        HomeRedirect.apply(this, prefs)
-        recreate()
-    }
-
-    fun openSettings() = withSettingsAccess { openOverlay(SettingsPanel(this)) }
-
-    private fun kidsReady() = repo.apps.any { it.packageName in family.allowed }
-
-    /** The Kids Mode chip on Home: start kids mode, or set it up first. */
-    private fun openKidsChip() {
-        if (kidsReady()) startKidsMode()
-        else withSettingsAccess { SettingsPanel(this).also { openOverlay(it); it.openKidsMode() } }
-    }
+    fun openSettings() = openOverlay(SettingsPanel(this))
     fun openAllApps() = openOverlay(AllAppsOverlay(this))
-    fun openAppMenu(e: AppEntry, inFav: Boolean) = withSettingsAccess { openOverlay(AppMenuOverlay(this, e, inFav)) }
+    fun openAppMenu(e: AppEntry, inFav: Boolean) = openOverlay(AppMenuOverlay(this, e, inFav))
 
     fun rebuildHome() {
         bindRows()
@@ -1298,9 +1196,7 @@ class MainActivity : Activity() {
     }
 
     /** Fire TV / Android settings; [action] e.g. [Settings.ACTION_WIFI_SETTINGS] for the network page. */
-    fun openSystemSettings(action: String = Settings.ACTION_SETTINGS) = withSettingsAccess { launchSystemSettings(action) }
-
-    private fun launchSystemSettings(action: String) {
+    fun openSystemSettings(action: String = Settings.ACTION_SETTINGS) {
         // On Fire OS the Settings intent is forwarded to Amazon Home's Settings tab; tell the Home
         // redirect to leave Amazon Home alone this once, or it would bounce straight back to Aura.
         if (prefs.redirectEnabled && HomeRedirect.isFireOs(this)) {
@@ -1337,39 +1233,21 @@ class MainActivity : Activity() {
         Bg.main.postDelayed(idleMotionPause, IDLE_MOTION_PAUSE_MS)
     }
 
-    internal fun launchShortcut(pkg: String): Boolean {
-        if (family.active) return false
-        val app = repo.apps.firstOrNull { it.packageName == pkg }
-        if (app != null) return repo.launch(app, null)
-        toast("Appli indisponible")
-        return false
-    }
-
-    private fun handleShortcut(key: String, activate: Boolean): Boolean {
-        if (kidsHome != null || family.active) return key == RemoteKeys.APPS
-        if (remoteSetup?.handle(key, activate) == true) return true
-        if (overlays.isNotEmpty() || moveKey != null) return key == RemoteKeys.APPS
-        val pkg = com.auratv.launcher.redirect.AppRemaps.decode(prefs.homeButtonMappings)[key]
-        if (pkg != null) {
-            if (activate) launchShortcut(pkg)
-            return true
-        }
-        if (key != RemoteKeys.APPS) return false
-        if (activate) openAllApps()
-        return true
+    /** The remote's Apps button opens "Toutes les applis" from Home (it does nothing over a menu). */
+    private fun handleAppsKey(activate: Boolean) {
+        if (activate && overlays.isEmpty() && moveKey == null) openAllApps()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_UP && event.keyCode == consumedShortcut && consumedShortcut != KeyEvent.KEYCODE_UNKNOWN) {
-            consumedShortcut = KeyEvent.KEYCODE_UNKNOWN
+        if (event.action == KeyEvent.ACTION_UP && event.keyCode == consumedAppsKey && consumedAppsKey != KeyEvent.KEYCODE_UNKNOWN) {
+            consumedAppsKey = KeyEvent.KEYCODE_UNKNOWN
             return true
         }
-        val shortcut = RemoteKeys.id(event.keyCode)
-        if (shortcut != null && handleShortcut(shortcut, event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)) {
-            if (event.action == KeyEvent.ACTION_DOWN) consumedShortcut = event.keyCode
+        if (AppsKey.matches(event.keyCode)) {
+            handleAppsKey(event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)
+            if (event.action == KeyEvent.ACTION_DOWN) consumedAppsKey = event.keyCode
             return true
         }
-        if (kidsHome != null) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN) noteUserActivity()
         if (moveKey != null && overlays.isEmpty()) {
             when (event.keyCode) {
@@ -1388,10 +1266,6 @@ class MainActivity : Activity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (kidsHome != null) {
-            if (keyCode == KeyEvent.KEYCODE_MENU) { exitKidsMode(); return true }
-            return super.onKeyDown(keyCode, event)
-        }
         val top = overlays.lastOrNull()
         if (top != null && top.onKeyDown(keyCode, event)) return true
         if (keyCode == KeyEvent.KEYCODE_MENU) {
@@ -1412,7 +1286,6 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (kidsHome != null) { exitKidsMode(); return }
         val top = overlays.lastOrNull()
         when {
             top != null -> if (!top.onBack()) closeOverlay(top)
@@ -1439,7 +1312,7 @@ class MainActivity : Activity() {
     // =====================================================================
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        if (network?.onPermissionResult(requestCode) != true) backup.onPermissionResult(requestCode, grantResults)
+        if (!network.onPermissionResult(requestCode)) backup.onPermissionResult(requestCode, grantResults)
     }
 
     @Deprecated("Android activity result callback")
@@ -1472,6 +1345,5 @@ class MainActivity : Activity() {
     companion object {
         private const val TAG = "Aura"
         private const val IDLE_MOTION_PAUSE_MS = 45_000L
-        private const val SETUP_RETURN_MS = 120_000L
     }
 }

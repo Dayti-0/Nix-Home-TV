@@ -13,7 +13,7 @@ import com.auratv.launcher.util.Bg
 internal class NixHero(
     private val a: MainActivity,
     private val backdrop: HeroBackdrop,
-    /** Home is on screen with nothing over it and not in kids mode: only then may a preview play. */
+    /** Home is on screen with nothing over it: only then may a preview play. */
     private val previewAllowed: () -> Boolean,
     /** Stable key of a card (its app or NixTV item), to skip re-showing the same backdrop. */
     private val keyOf: (TileCell) -> String,

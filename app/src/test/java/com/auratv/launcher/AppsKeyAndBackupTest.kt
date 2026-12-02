@@ -2,19 +2,18 @@ package com.auratv.launcher
 
 import android.view.KeyEvent
 import com.auratv.launcher.settings.BackupFiles
-import com.auratv.launcher.ui.RemoteKeys
+import com.auratv.launcher.ui.AppsKey
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.File
 
-class RemoteAndBackupTest {
-    @Test fun setupRecognizesAppShortcutsAndPreservesNavigationAndSystemKeys() {
-        assertEquals(RemoteKeys.APPS, RemoteKeys.id(KeyEvent.KEYCODE_ALL_APPS))
-        assertEquals("183", RemoteKeys.id(KeyEvent.KEYCODE_PROG_RED))
-        for (key in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_DPAD_CENTER,
-            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_POWER))
-            assertNull(RemoteKeys.id(key))
+class AppsKeyAndBackupTest {
+    @Test fun onlyTheAppsButtonIsTakenOverOtherKeysKeepTheirRole() {
+        assertTrue(AppsKey.matches(KeyEvent.KEYCODE_ALL_APPS))
+        for (key in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_MENU,
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_PROG_RED))
+            assertFalse(AppsKey.matches(key))
     }
 
     @Test fun portableBackupReadsTheExistingUnicodeFormatAndRejectsOversizedInput() {

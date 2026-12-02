@@ -40,7 +40,7 @@ object FocusSpec {
 
     /**
      * Secousse en bout de rangée (◀ sur la première carte, ▶ sur la dernière) : supprimée partout
-     * dans NixTV Home (rangées, grille, mode enfants, déplacement). La touche ne fait simplement rien.
+     * dans NixTV Home (rangées, grille, déplacement). La touche ne fait simplement rien.
      */
     @Suppress("UNUSED_PARAMETER")
     fun bumpEnabled(animFactor: Float): Boolean = false

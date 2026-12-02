@@ -31,10 +31,8 @@ class Prefs(context: Context) {
     // Appearance
     var themeId by str("theme", "nixtv")
     var accentColor by int("accent", 0)
-    var showKidsChip by bool("kids_chip", false)
     var iconSize by int("icon_size", 1)
     var showLabels by bool("labels", false)
-    var kidsScenery by int("kids_scenery", 0) // automatic, day, night
     var showClock by bool("clock", true)
     var clockFormat by int("clock_format", 2) // 0 system, 1 = 12h, 2 = 24h (NixTV Home : 24 h)
     var showDate by bool("date", true)
@@ -72,10 +70,6 @@ class Prefs(context: Context) {
     // Home button redirect (Fire OS). Off by default so it never competes with an existing helper.
     var redirectEnabled by bool("redirect_enabled", false)
     var openAfterRestart by bool("open_after_restart", false)
-    var buttonCaptureSince by long("button_capture_since", 0)
-    var triedButton by list("tried_button")
-    var homeButtonMappings by list("home_button_mappings")
-    var buttonMappings by list("button_mappings")
     var redirectSpeed by int("redirect_speed", 1)
     var redirectDoublePress by bool("redirect_double_press", true)
     var redirectResident by bool("redirect_resident", true)
@@ -207,7 +201,7 @@ class Prefs(context: Context) {
         /** One flat colour: nothing to decode, animate or redraw (the default since 0.6.2). */
         const val TYPE_SOLID = "solid"
         const val DEFAULT_WALLPAPER = "asset:lake.jpg"
-        private val TRANSIENT_KEYS = setOf("button_capture_since", "tried_button", "known_apps", "wp_last_change", "redirect_log", "launch_history",
+        private val TRANSIENT_KEYS = setOf("known_apps", "wp_last_change", "redirect_log", "launch_history",
             "update_checked_at", "update_skip")
 
         /** Multiplier for UI animation durations: Relaxed, Normal, Quick, Off. */

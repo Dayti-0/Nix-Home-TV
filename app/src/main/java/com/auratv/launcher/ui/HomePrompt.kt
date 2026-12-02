@@ -45,7 +45,7 @@ internal class HomePrompt(private val a: MainActivity) {
     }
 
     private fun maybeOffer() {
-        if (a.isFinishing || a.isDestroyed || a.family.active || a.family.lockSettings || a.prefs.homePromptAnswered) return
+        if (a.isFinishing || a.isDestroyed || a.prefs.homePromptAnswered) return
         // Another window (a permission dialog) is in front: ask once it is gone.
         if (!a.hasWindowFocus()) { pending = true; return }
         // One of NixTV Home's own overlays is open: try again shortly.
@@ -71,7 +71,7 @@ internal class HomePrompt(private val a: MainActivity) {
 
     private fun go(route: DefaultHomePolicy.Route) {
         if (route == DefaultHomePolicy.Route.FIRE_TV) {
-            a.withSettingsAccess { SettingsPanel(a).also { a.openOverlay(it); it.openHomeButton() } }
+            SettingsPanel(a).also { a.openOverlay(it); it.openHomeButton() }
         } else if (DefaultHome.start(a, route, REQ_HOME_ROLE)) {
             stepStarted = true
         } else {

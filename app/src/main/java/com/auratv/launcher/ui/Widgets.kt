@@ -117,7 +117,7 @@ class EdgeSafeScrollView(context: Context, private val focusMargin: Int, private
 }
 
 /**
- * Pill-shaped quick action on Home ("Toutes les applis", the Wi-Fi network, "Mode enfants", "Paramètres"): a drawn glyph and a
+ * Pill-shaped quick action on Home ("Toutes les applis", the network, "Paramètres"): a drawn glyph and a
  * short label. Focused = filled with the theme text colour (dark glyph), slightly enlarged.
  */
 class ChipButton(context: Context, icon: Int, text: String) : View(context) {
@@ -126,11 +126,7 @@ class ChipButton(context: Context, icon: Int, text: String) : View(context) {
         textSize = 13f * com.auratv.launcher.util.Dp.density
         typeface = Style.MEDIUM
     }
-    private val settingsGlyph = when (icon) {
-        ICON_GEAR -> context.getDrawable(com.auratv.launcher.R.drawable.ic_system)?.mutate()
-        ICON_KIDS -> context.getDrawable(com.auratv.launcher.R.drawable.ic_chip_kids)?.mutate()
-        else -> null
-    }
+    private val settingsGlyph = if (icon == ICON_GEAR) context.getDrawable(com.auratv.launcher.R.drawable.ic_system)?.mutate() else null
     var text: String = text
         set(v) { if (field != v) { field = v; contentDescription = v; requestLayout(); invalidate() } }
     /** The network chip switches between Wi-Fi, Ethernet and offline. */
@@ -232,7 +228,7 @@ class ChipButton(context: Context, icon: Int, text: String) : View(context) {
                 c.drawLine(x + b / 2, bus, x + b / 2, bottom - b, p)
                 c.drawLine(x + s - b / 2, bus, x + s - b / 2, bottom - b, p)
             }
-            ICON_GEAR, ICON_KIDS -> {
+            ICON_GEAR -> {
                 settingsGlyph?.apply {
                     setBounds(x.toInt(), y.toInt(), (x + s).toInt(), (y + s).toInt())
                     setTint(ink)
@@ -248,6 +244,5 @@ class ChipButton(context: Context, icon: Int, text: String) : View(context) {
         const val ICON_ETHERNET = 2
         const val ICON_GEAR = 3
         const val ICON_OFFLINE = 4
-        const val ICON_KIDS = 5
     }
 }

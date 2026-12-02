@@ -1,3 +1,1 @@
-<full-backup-content>
-    <exclude domain="sharedpref" path="family.xml" />
-</full-backup-content>
+<full-backup-content />

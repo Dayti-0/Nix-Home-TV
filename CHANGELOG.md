@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.10 — Sans mode enfants (2026-12-02)
+
+Code de version 110. Contrat NixTV inchangé (version 2.1).
+
+- **Mode enfants supprimé** : accueil enfants, applis choisies, décor, code parental, bouton « Mode enfants » et sa page de réglages. Le code pour les réglages, qui en faisait partie, disparaît avec lui. Au premier démarrage, ce que le mode enfants avait enregistré sur la télé est effacé ; une télé restée en mode enfants revient sur l’accueil normal.
+- **Raccourcis de la télécommande supprimés** : page « Télécommande », boutons qui ouvrent une appli depuis l’accueil et redirection des boutons d’applis (Netflix…). La touche « Applis » de la télécommande ouvre toujours « Toutes les applis », et la touche Accueil des Fire TV reste redirigeable. Les raccourcis enregistrés sont effacés au premier démarrage.
+- Sauvegarde vers un fichier choisi : le message dit « le fichier choisi » au lieu de « selected file ». La réinitialisation ne parle plus des images importées (fonction retirée en 1.0.9).
+
 ## 1.0.9 — Finitions et nettoyage (2026-12-01)
 
 Code de version 109. Contrat NixTV inchangé (version 2.1).

@@ -26,7 +26,7 @@ fictifs.*
 - **Grand fond flouté** tiré de l’élément sélectionné, avec le titre et le programme en grand.
   Le flou est pré-calculé sur une image de 96×54 points : rien de lourd pour une Fire TV Stick Lite.
 - **Applis favorites**, toutes les applis, applis masquées, thèmes (dont « NixTV » par défaut),
-  fond uni ou lueur d’ambiance, économiseur d’écran, mode enfants, boutons de la télécommande, sauvegarde.
+  fond uni ou lueur d’ambiance, économiseur d’écran, sauvegarde.
 - **Touche Accueil sur Fire TV** (Paramètres → Système → Touche Accueil).
 - **Mise à jour automatique** au démarrage de la télé depuis les versions publiées ici (sans
   confirmation sur Android 12+ ; Android demande une fois d’autoriser NixTV Home à installer des applis).

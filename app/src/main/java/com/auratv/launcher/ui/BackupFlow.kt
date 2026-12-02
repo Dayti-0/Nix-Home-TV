@@ -77,14 +77,12 @@ internal class BackupFlow(private val a: MainActivity) {
 
     /** The file picker's answer, forwarded by the activity. */
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (resultCode != Activity.RESULT_OK || requestCode !in setOf(REQ_EXPORT, REQ_IMPORT) || a.family.active) return
+        if (resultCode != Activity.RESULT_OK || requestCode !in setOf(REQ_EXPORT, REQ_IMPORT)) return
         val uri = data?.data?.takeIf { it.scheme == "content" } ?: return
-        if (requestCode == REQ_EXPORT) write("selected file") { json ->
+        if (requestCode == REQ_EXPORT) write("le fichier choisi") { json ->
             val output = a.contentResolver.openOutputStream(uri, "wt") ?: error("Impossible d’ouvrir le fichier")
             output.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-        } else a.withSettingsAccess {
-            read { a.contentResolver.openInputStream(uri)?.use(BackupFiles::read) ?: error("Impossible d’ouvrir le fichier") }
-        }
+        } else read { a.contentResolver.openInputStream(uri)?.use(BackupFiles::read) ?: error("Impossible d’ouvrir le fichier") }
     }
 
     private fun write(destination: String, write: (String) -> Unit) {
@@ -99,7 +97,7 @@ internal class BackupFlow(private val a: MainActivity) {
         Bg.apps.execute {
             val result = runCatching { read() }
             Bg.main.post {
-                if (a.isFinishing || a.isDestroyed || a.family.active) return@post
+                if (a.isFinishing || a.isDestroyed) return@post
                 try {
                     val json = result.getOrThrow()
                     require(json.optString("format") == "aura-tv-backup" && json.has("values")) { "Sauvegarde NixTV Home invalide" }

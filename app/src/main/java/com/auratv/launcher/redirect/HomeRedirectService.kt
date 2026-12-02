@@ -37,11 +37,8 @@ class HomeRedirectService : Service() {
     private var lastEventTs = 0L
     // queryEvents overlaps the last poll. Different activities can resume in the same millisecond.
     private val seenAtLastTime = HashSet<Pair<String, String?>>()
-    private val remaps = AppRemaps()
-    private val watchStartedAt = System.currentTimeMillis()
     private var started = false
     private var foreground = false
-    private var notifiedText: String? = null
     private val usageAccess = UsageAccessCache()
 
     private val pollRunnable = Runnable { poll() }
@@ -66,9 +63,7 @@ class HomeRedirectService : Service() {
         thread = HandlerThread("aura-redirect", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
         handler = Handler(thread.looper)
         usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-        screenOn = (getSystemService(Context.POWER_SERVICE) as PowerManager).let {
-            @Suppress("DEPRECATION") if (Build.VERSION.SDK_INT >= 20) it.isInteractive else it.isScreenOn
-        }
+        screenOn = (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -152,19 +147,13 @@ class HomeRedirectService : Service() {
                 if (e.timeStamp > lastEventTs) seenAtLastTime.clear()
                 if (!seenAtLastTime.add(e.packageName to e.className)) continue
                 if (com.auratv.launcher.BuildConfig.DEBUG) Log.d(RedirectRuntime.TAG, "fg ${e.packageName}/${e.className} @${e.timeStamp % 100_000}")
-                if (e.timeStamp >= watchStartedAt) remaps.foreground(e.packageName)
                 policy.onForeground(e.packageName, e.className, e.timeStamp)
                 lastEventTs = e.timeStamp
             }
-            if (cfg === RedirectRuntime.config) {
-                // Consume observations even if stale, so waking the screen never replays an old launch.
-                val target = remaps.target(cfg.mappings)
-                if (target != null && now - lastEventTs in 0..5_000) launchReplacement(target)
-                if (cfg.enabled) {
-                    val d = policy.decide(now)
-                    if (d.redirect) RedirectRuntime.launchAura(this, "usage:${d.reason}", d.homeSince)
-                    else if (d.reason.startsWith("loop-guard-tripped")) Log.w(RedirectRuntime.TAG, "redirect loop detected: paused for 60 s")
-                }
+            if (cfg === RedirectRuntime.config && cfg.enabled) {
+                val d = policy.decide(now)
+                if (d.redirect) RedirectRuntime.launchAura(this, "usage:${d.reason}", d.homeSince)
+                else if (d.reason.startsWith("loop-guard-tripped")) Log.w(RedirectRuntime.TAG, "redirect loop detected: paused for 60 s")
             }
         } catch (t: Throwable) {
             Log.w(RedirectRuntime.TAG, "poll failed", t)
@@ -173,40 +162,21 @@ class HomeRedirectService : Service() {
         // system anyway, so poll slowly. Another app in front → poll at the configured speed.
         val auraFront = policy.foregroundPackage == packageName
         val interval = when {
-            RedirectRuntime.accessibilityConnected && cfg.mappings.isEmpty() -> 3_000L // events arrive from accessibility; polling is only a safety net
+            RedirectRuntime.accessibilityConnected -> 3_000L // events arrive from accessibility; polling is only a safety net
             auraFront -> cfg.idleIntervalMs
             else -> cfg.activeIntervalMs
         }
         handler.postDelayed(pollRunnable, interval)
     }
 
-    private fun launchReplacement(pkg: String) {
-        val intent = packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: packageManager.getLaunchIntentForPackage(pkg) ?: return
-        try {
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: RuntimeException) {
-            Log.w(RedirectRuntime.TAG, "Replacement app could not open", e)
-        }
-    }
-
     private fun updateForeground(cfg: HomeRedirect.Config) {
-        val text = notificationText(cfg)
-        if (cfg.resident && (!foreground || text != notifiedText)) {
-            // Calling startForeground again with the same id updates the shown text.
-            startForeground(NOTIFICATION_ID, buildNotification(text))
+        if (cfg.resident && !foreground) {
+            startForeground(NOTIFICATION_ID, buildNotification("La touche Accueil ouvre NixTV Home"))
             foreground = true
-            notifiedText = text
         } else if (!cfg.resident && foreground) {
             stopForeground(true)
             foreground = false
-            notifiedText = null
         }
-    }
-
-    private fun notificationText(cfg: HomeRedirect.Config) = when {
-        cfg.enabled && cfg.mappings.isNotEmpty() -> "Touche Accueil et redirections"
-        cfg.enabled -> "La touche Accueil ouvre NixTV Home"
-        else -> "Les redirections sont actives"
     }
 
     private fun buildNotification(text: String): Notification {
@@ -233,7 +203,7 @@ class HomeRedirectService : Service() {
         RedirectRuntime.serviceActive = false
         RedirectRuntime.pollNow = null
         RedirectRuntime.config = HomeRedirect.Config()
-        if (foreground) { stopForeground(true); foreground = false; notifiedText = null }
+        if (foreground) { stopForeground(true); foreground = false }
         started = false
     }
 

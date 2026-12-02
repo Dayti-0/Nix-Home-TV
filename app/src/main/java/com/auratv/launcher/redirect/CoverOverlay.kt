@@ -27,8 +27,7 @@ import com.auratv.launcher.R
  *
  * The cover takes key focus so remote presses can't silently open things on the hidden Amazon
  * screen. Back removes it and means "stay on Amazon Home": the redirect already requested can't be
- * withdrawn, so a marker file tells GlowHome to step aside when it arrives. In kids mode Back is
- * swallowed like any other key (no way out to Amazon Home).
+ * withdrawn, so a marker file tells GlowHome to step aside when it arrives.
  */
 object CoverOverlay {
     /** Longer than Fire OS's ~5 s app-switch hold, so the cover never drops just before GlowHome arrives. */
@@ -44,8 +43,8 @@ object CoverOverlay {
 
     /** What a key press does while the cover is up. Pure (unit tested). */
     enum class KeyAction { STAY_ON_AMAZON, CONSUME }
-    fun keyAction(keyCode: Int, kidsMode: Boolean): KeyAction =
-        if (!kidsMode && (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE)) KeyAction.STAY_ON_AMAZON
+    fun keyAction(keyCode: Int): KeyAction =
+        if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) KeyAction.STAY_ON_AMAZON
         else KeyAction.CONSUME
 
     /** GlowHome arrival for a redirect requested at [requestedAt] should step aside if Back was pressed after it. Pure. */
@@ -108,7 +107,7 @@ object CoverOverlay {
         val v = object : FrameLayout(ctx) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (event.action == KeyEvent.ACTION_UP &&
-                    keyAction(event.keyCode, RedirectRuntime.config.kidsMode) == KeyAction.STAY_ON_AMAZON) stayOnAmazon(ctx)
+                    keyAction(event.keyCode) == KeyAction.STAY_ON_AMAZON) stayOnAmazon(ctx)
                 return true
             }
         }.apply {
