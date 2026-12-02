@@ -542,13 +542,8 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     }
 
     private fun nixPage() = Page("NixTV") {
-        val installed = com.auratv.launcher.nixtv.NixTvLauncher.isInstalled(ctx)
         listOf(
-            Info("NixTV", when {
-                !installed -> "Non installé"
-                activity.nixConnected() -> "Connecté"
-                else -> "Installé, sans rangées (version trop ancienne ?)"
-            }),
+            Info("NixTV", activity.nixStatus()),
             Toggle("Rangées NixTV", "Chaînes favorites, Reprendre et matchs en direct en haut de l’accueil",
                 { p.nixRows }, { p.nixRows = it; activity.applyAppearance() }),
             Toggle("Grand fond flouté", "L’image de l’élément sélectionné, floutée, derrière l’accueil",

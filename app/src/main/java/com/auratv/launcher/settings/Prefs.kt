@@ -13,8 +13,7 @@ import kotlin.reflect.KProperty
 class Prefs(context: Context) {
     val sp: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    private val backupTypes = mutableMapOf("bg_solid_062" to "b", "profile_applied_v1" to "b",
-        "profile_label" to "s", "asked_wifi_name" to "b", "home_step_started" to "b")
+    private val backupTypes = mutableMapOf("bg_solid_062" to "b")
 
     // Wallpaper
     var wallpaperType by str("wp_type", TYPE_SOLID)
@@ -104,7 +103,7 @@ class Prefs(context: Context) {
         root.put("version", 1)
         val values = JSONObject()
         for ((k, v) in sp.all) {
-            if (k in TRANSIENT_KEYS) continue
+            if (k in DEVICE_KEYS) continue
             val typed = JSONObject()
             when (v) {
                 is String -> typed.put("t", "s").put("v", v)
@@ -120,16 +119,19 @@ class Prefs(context: Context) {
         return root
     }
 
-    /** Returns the number of values restored. Throws on a file that is not an Aura backup. */
+    /**
+     * Returns the number of values restored. Throws on a file that is not an Aura backup. What
+     * belongs to this TV ([DEVICE_KEYS]: questions already asked, update checks…) stays as it is.
+     */
     fun restoreJson(root: JSONObject): Int {
         require(root.optString("format") == "aura-tv-backup") { "Ce n’est pas une sauvegarde NixTV Home" }
         require(root.optInt("version", 1) == 1) { "Version de sauvegarde non prise en charge" }
         val values = root.getJSONObject("values")
         val e = sp.edit()
-        e.clear()
+        for (k in sp.all.keys) if (k !in DEVICE_KEYS) e.remove(k)
         var n = 0
         for (k in values.keys()) {
-            if (k in TRANSIENT_KEYS) continue
+            if (k in DEVICE_KEYS) continue
             val type = backupTypes[k] ?: continue
             val o = values.getJSONObject(k)
             require(o.getString("t") == type) { "Valeur invalide pour $k" }
@@ -201,8 +203,10 @@ class Prefs(context: Context) {
         /** One flat colour: nothing to decode, animate or redraw (the default since 0.6.2). */
         const val TYPE_SOLID = "solid"
         const val DEFAULT_WALLPAPER = "asset:lake.jpg"
-        private val TRANSIENT_KEYS = setOf("known_apps", "wp_last_change", "redirect_log", "launch_history",
-            "update_checked_at", "update_skip")
+        /** This TV's own state: never written to a backup, kept as it is by a restore. */
+        private val DEVICE_KEYS = setOf("known_apps", "wp_last_change", "redirect_log", "launch_history", "last_launched",
+            "update_checked_at", "update_skip", "profile_applied_v1", "profile_label", "home_step_started",
+            "asked_wifi_name", "asked_wifi_name_precise", "asked_wifi_location_on")
 
         /** Multiplier for UI animation durations: Relaxed, Normal, Quick, Off. */
         val UI_ANIM_FACTORS = floatArrayOf(1.4f, 1.0f, 0.65f, 0f)

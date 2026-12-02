@@ -23,6 +23,10 @@ class NixTvSource(private val ctx: Context) {
     private var listener: Listener? = null
     private var token = 0
     private var observing = false
+    /** Premier résultat après [start] : l'accueil le reçoit même s'il est identique au dernier lu. */
+    private var notifyNext = false
+    /** Fin du premier programme ou match affiché : passé ce moment, NixTV est relu ([reloadIfEnded]). */
+    private var nextEnd = Long.MAX_VALUE
 
     /** Les changements arrivent souvent en rafale (guide des programmes) : une seule relecture. */
     private val reload = Runnable { load() }
@@ -37,8 +41,9 @@ class NixTvSource(private val ctx: Context) {
 
     fun start(l: Listener) {
         listener = l
-        // Une relecture faite pendant que l'accueil était caché n'a prévenu personne : on repart de zéro.
-        snapshot = NixSnapshot.EMPTY
+        // Une relecture faite pendant que l'accueil était caché n'a prévenu personne : la suivante
+        // prévient toujours, même vide (favoris retirés ou NixTV désinstallé entre-temps).
+        notifyNext = true
         if (!observing) {
             observing = try {
                 ctx.contentResolver.registerContentObserver(NixTvContract.BASE, true, observer); true
@@ -57,15 +62,27 @@ class NixTvSource(private val ctx: Context) {
     /** Relit le fournisseur hors du fil principal, puis prévient sur le fil principal. */
     fun load() {
         val t = ++token
-        Bg.apps.execute {
+        Bg.nix.execute {
             val snap = read(ctx.contentResolver)
             Bg.main.post {
                 if (t != token) return@post
                 val changed = snap != snapshot
                 snapshot = snap
-                if (changed) listener?.onNixTv(snap)
+                nextEnd = snap.nextEndAfter(NixClock.now())
+                val l = listener ?: return@post
+                if (changed || notifyNext) { notifyNext = false; l.onNixTv(snap) }
             }
         }
+    }
+
+    /**
+     * Appelé chaque minute par l'accueil : un programme ou un match affiché vient de finir, NixTV
+     * est relu. NixTV, gelé en arrière-plan par Android, ne peut pas toujours prévenir lui-même.
+     */
+    fun reloadIfEnded(nowMs: Long) {
+        if (listener == null || nowMs < nextEnd) return
+        nextEnd = Long.MAX_VALUE
+        load()
     }
 
     companion object {
@@ -87,6 +104,7 @@ class NixTvSource(private val ctx: Context) {
                 channels = query(cr, NixTvContract.PATH_CHANNELS, NixTvContract.KIND_CHANNEL),
                 resume = query(cr, NixTvContract.PATH_RESUME, NixTvContract.KIND_MOVIE),
                 live = query(cr, NixTvContract.PATH_LIVE, NixTvContract.KIND_MATCH),
+                connected = true,
             )
         }
 

@@ -220,10 +220,9 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Bg.main.removeCallbacks(keepLight) // back on Home within a few seconds: leave everything as it was
-        clockTicker.start()
+        clockTicker.start() // l'heure, puis la météo si elle date
         homeVisible = true
         nixSource.start(nixListener)
-        refreshWeather()
         wallpaper.onStart()
         noteUserActivity() // motion runs again for a while whenever Home comes back
         refreshRecents()
@@ -680,7 +679,13 @@ class MainActivity : Activity() {
         return c
     }
 
-    fun nixConnected() = !nix.isEmpty
+    /** Ce que la page Paramètres → NixTV dit de NixTV. */
+    fun nixStatus(): String = when {
+        !com.auratv.launcher.nixtv.NixTvLauncher.isInstalled(this) -> "Non installé"
+        !nix.isEmpty -> "Connecté"
+        nix.connected -> "Connecté · rien à afficher (ni favori, ni lecture en cours)"
+        else -> "Installé, sans rangées (version trop ancienne ?)"
+    }
 
     private fun openNix(item: com.auratv.launcher.nixtv.NixItem) {
         stopPreview() // avant d'ouvrir NixTV : la connexion doit être libre
@@ -718,11 +723,14 @@ class MainActivity : Activity() {
         // Re-setting a TextClock's format makes it re-read the time.
         for (c in listOf(clock, ampm)) c.format12Hour = c.format12Hour
         date.text = com.auratv.launcher.util.frenchDate("EEEE  d MMMM", com.auratv.launcher.nixtv.NixClock.now())
-        // Avancement des programmes : recalculé à l'heure qu'il est, sans relire NixTV.
+        // Avancement des programmes : recalculé à l'heure qu'il est, sans relire NixTV…
         if (::channelsRow.isInitialized) {
             for (r in listOf(channelsRow, liveRow)) for (i in 0 until r.cellCount) r.cellAt(i)?.tile?.invalidate()
             refreshHeroDetails()
-            updateWeather()
+            // …sauf quand un programme affiché se termine : le suivant vient de NixTV.
+            nixSource.reloadIfEnded(com.auratv.launcher.nixtv.NixClock.now())
+            // Accueil resté affiché des heures : la météo se renouvelle quand même.
+            refreshWeather()
         }
     }
 
@@ -732,10 +740,13 @@ class MainActivity : Activity() {
         weatherText.visibility = if (w.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    /** Ville changée dans les paramètres : nouvelle météo tout de suite. */
+    /** Météo si elle date ; [force] : ville changée dans les paramètres, nouvelle météo tout de suite. */
     fun refreshWeather(force: Boolean = false) {
         updateWeather()
-        com.auratv.launcher.weather.Weather.refreshIfStale(this, prefs, force) { if (!isDestroyed) updateWeather() }
+        com.auratv.launcher.weather.Weather.refreshIfStale(this, prefs, force,
+            notFound = { if (force && !isDestroyed) toast("Ville introuvable : « ${prefs.weatherCity} »") }) {
+            if (!isDestroyed) updateWeather()
+        }
     }
 
     /** Applies theme, sizes, clock, layout. Cheap enough to call on every settings change (live preview). */

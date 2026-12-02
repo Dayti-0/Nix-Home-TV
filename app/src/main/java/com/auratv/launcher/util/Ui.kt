@@ -47,6 +47,12 @@ object Bg {
     /** Network (weather, updates): a slow connection never holds up tiles or wallpapers. */
     val net: ExecutorService = Executors.newSingleThreadExecutor(factory("aura-net"))
 
+    /**
+     * NixTV's rows: read beside the app scan and the tiles, not after them, so the channels are the
+     * first thing on screen even while NixTV (or the tile cache) is still starting up.
+     */
+    val nix: ExecutorService = Executors.newSingleThreadExecutor(factory("aura-nixtv"))
+
     private fun factory(name: String) = ThreadFactory { r ->
         Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)

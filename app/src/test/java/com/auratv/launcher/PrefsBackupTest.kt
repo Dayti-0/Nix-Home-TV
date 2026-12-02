@@ -1,0 +1,43 @@
+package com.auratv.launcher
+
+import com.auratv.launcher.settings.Prefs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
+class PrefsBackupTest {
+
+    @Test fun restoreBringsBackTheSettingsButKeepsWhatBelongsToThisTv() {
+        val p = Prefs(RuntimeEnvironment.getApplication())
+        p.themeId = "midnight"
+        p.favorites = listOf("a/A", "b/B")
+        p.sp.edit().putBoolean("asked_wifi_name_precise", true).putString("profile_label", "Cette télé").commit()
+        p.updateCheckedAt = 123L
+        val backup = p.toJson()
+        val values = backup.getJSONObject("values")
+        assertTrue(values.has("theme"))
+        assertFalse("les questions déjà posées ne voyagent pas d'une télé à l'autre", values.has("asked_wifi_name_precise"))
+        assertFalse(values.has("profile_label"))
+        assertFalse(values.has("update_checked_at"))
+
+        // Réglages modifiés puis sauvegarde restaurée.
+        p.themeId = "warm"
+        p.favorites = listOf("c/C")
+        p.sp.edit().putBoolean("old_removed_option", true).commit() // reste d'une ancienne version
+        p.restoreJson(backup)
+        assertEquals("midnight", p.themeId)
+        assertEquals(listOf("a/A", "b/B"), p.favorites)
+        assertFalse(p.sp.contains("old_removed_option"))
+        // Propre à cette télé : intact.
+        assertTrue(p.sp.getBoolean("asked_wifi_name_precise", false))
+        assertEquals("Cette télé", p.sp.getString("profile_label", null))
+        assertEquals(123L, p.updateCheckedAt)
+    }
+}

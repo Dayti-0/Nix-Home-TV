@@ -10,11 +10,14 @@ import java.net.URLEncoder
 
 /**
  * Météo discrète en haut de l'accueil (Open-Meteo : gratuit, sans compte ni clé). Désactivée tant
- * qu'aucune ville n'est choisie dans Paramètres › Accueil. Seuls le nom de la ville et ses
+ * qu'aucune ville n'est choisie dans Paramètres › NixTV. Seuls le nom de la ville et ses
  * coordonnées sont envoyés ; actualisée au plus toutes les 30 minutes.
  */
 object Weather {
     private const val MAX_AGE_MS = 30 * 60_000L
+    /** Après un essai sans réponse (hors ligne, ville introuvable), pas de nouvel essai automatique avant 5 min. */
+    private const val RETRY_MS = 5 * 60_000L
+    @Volatile private var lastTry = 0L
 
     /** Texte affiché, ex. « 12° · Nuageux », ou "" si rien à montrer (ville non choisie, trop ancien). */
     fun label(p: Prefs): String {
@@ -23,18 +26,27 @@ object Weather {
         return "${p.weatherTemp}°  ·  ${describe(p.weatherCode)}"
     }
 
-    /** Actualise si besoin, hors du fil principal ; [done] est appelé sur le fil principal si ça a changé. */
-    fun refreshIfStale(ctx: Context, p: Prefs, force: Boolean = false, done: () -> Unit) {
-        val city = p.weatherCity
-        if (city.isEmpty()) return
-        if (!force && System.currentTimeMillis() - p.weatherFetchedAt < MAX_AGE_MS) return
+    /**
+     * Actualise si besoin, hors du fil principal ; [done] est appelé sur le fil principal si ça a
+     * changé, [notFound] si la ville est inconnue d'Open-Meteo. Appelable chaque minute : sans
+     * [force], rien n'est fait tant que la météo a moins de 30 min ou qu'un essai date de moins de 5 min.
+     */
+    fun refreshIfStale(ctx: Context, p: Prefs, force: Boolean = false, notFound: () -> Unit = {}, done: () -> Unit) {
+        if (p.weatherCity.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (!force && (isFresh(p, now) || now - lastTry in 0 until RETRY_MS)) return
+        lastTry = now
         Bg.net.execute {
+            // Une seule file : une demande déjà servie par la précédente n'interroge pas le réseau.
+            val city = p.weatherCity
+            if (city.isEmpty() || (!force && isFresh(p, System.currentTimeMillis()))) return@execute
             try {
                 var lat = p.weatherLat; var lon = p.weatherLon
                 if (p.weatherResolvedCity != city || (lat == 0f && lon == 0f)) {
                     val geo = get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name=" +
                         URLEncoder.encode(city, "UTF-8"))
-                    val r = geo.optJSONArray("results")?.optJSONObject(0) ?: return@execute
+                    val r = geo.optJSONArray("results")?.optJSONObject(0)
+                    if (r == null) { Bg.main.post(notFound); return@execute }
                     lat = r.getDouble("latitude").toFloat(); lon = r.getDouble("longitude").toFloat()
                     p.weatherLat = lat; p.weatherLon = lon; p.weatherResolvedCity = city
                 }
@@ -47,6 +59,10 @@ object Weather {
             } catch (_: Exception) { /* hors ligne : on garde la dernière valeur */ }
         }
     }
+
+    /** Météo de la ville choisie reçue il y a moins de 30 min. */
+    private fun isFresh(p: Prefs, now: Long) =
+        p.weatherResolvedCity == p.weatherCity && now - p.weatherFetchedAt in 0 until MAX_AGE_MS
 
     private fun get(url: String): JSONObject {
         val c = URL(url).openConnection() as HttpURLConnection

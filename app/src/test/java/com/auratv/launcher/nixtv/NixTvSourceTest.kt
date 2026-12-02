@@ -97,6 +97,103 @@ class NixTvSourceTest {
         assertEquals("", NixCardArt.caption(bare))
         assertEquals("SmartTube", com.auratv.launcher.apps.AppEntry.shortName("ATV SmartTube Bridge"))
         assertEquals("Kodi", com.auratv.launcher.apps.AppEntry.shortName("Kodi"))
+        // Mots entiers seulement : un nom qui finit par « bridge » ou « for » reste entier.
+        assertEquals("Cambridge", com.auratv.launcher.apps.AppEntry.shortName("Cambridge"))
+        assertEquals("YouTube", com.auratv.launcher.apps.AppEntry.shortName("YouTube for Android TV"))
+        assertEquals("Platformfor Android TV", com.auratv.launcher.apps.AppEntry.shortName("Platformfor Android TV"))
+    }
+
+    @Test fun matchBadgesAndLinesFollowTheirTimes() {
+        val tz = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Paris"))
+        try {
+            val now = FakeNixProvider.NOW // lundi 30 novembre 2026, 20 h 41
+            val min = 60_000L
+            // Sans horaire : ni pastille vide ni « À » tout seul.
+            val noTime = NixItem(1, "match", "Lyon – Marseille", subtitle = "Championnat", target = "m1")
+            assertEquals("", NixCardArt.matchBadge(noTime, now))
+            assertEquals("Championnat", NixCardArt.metaLine(noTime, now))
+            val tonight = NixItem(2, "match", "A – B", startMs = now + 40 * min, target = "m2")
+            assertEquals("21:21", NixCardArt.matchBadge(tonight, now))
+            assertEquals("À 21:21", NixCardArt.metaLine(tonight, now))
+            // Un match de demain n'est pas annoncé « 21:00 » comme s'il était ce soir.
+            val tomorrow = NixItem(3, "match", "C – D", startMs = now + 24 * 60 * min, target = "m3")
+            assertEquals("DEMAIN 20:41", NixCardArt.matchBadge(tomorrow, now))
+            assertEquals("Demain à 20:41", NixCardArt.metaLine(tomorrow, now))
+            val thursday = NixItem(4, "match", "E – F", startMs = now + 3 * 24 * 60 * min, target = "m4")
+            assertEquals("Jeu. 3 déc. à 20:41", NixCardArt.metaLine(thursday, now))
+            val live = NixItem(5, "match", "G – H", startMs = now - 30 * min, endMs = now + 60 * min, target = "m5")
+            assertEquals("EN DIRECT", NixCardArt.matchBadge(live, now))
+            val over = NixItem(6, "match", "I – J", startMs = now - 180 * min, endMs = now - 60 * min, target = "m6")
+            assertEquals("TERMINÉ", NixCardArt.matchBadge(over, now))
+            assertEquals("Terminé", NixCardArt.metaLine(over, now))
+        } finally { java.util.TimeZone.setDefault(tz) }
+    }
+
+    /** Attend la lecture en arrière-plan puis livre son résultat sur le fil principal. */
+    private fun drain() {
+        com.auratv.launcher.util.Bg.nix.submit {}.get()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+    }
+
+    @Test fun homeComingBackSeesRowsEmptiedMeanwhile() {
+        Robolectric.setupContentProvider(MutableNixProvider::class.java, NixTvContract.AUTHORITY)
+        MutableNixProvider.channels = listOf(MutableNixProvider.channel("Horizon", "Le Grand Voyage", 0L, 0L))
+        val src = NixTvSource(ctx)
+        val got = ArrayList<NixSnapshot>()
+        src.start { got += it }; drain()
+        assertEquals(1, got.last().channels.size)
+        // Accueil caché ; dans NixTV, le dernier favori est retiré (sans prévenir le lanceur).
+        src.stop()
+        MutableNixProvider.channels = emptyList()
+        src.load(); drain()
+        // Retour sur l'accueil : la rangée disparaît au lieu de garder l'ancienne chaîne.
+        src.start { got += it }; drain()
+        assertTrue(got.last().channels.isEmpty())
+        assertTrue("NixTV a répondu, même sans rien à montrer", got.last().connected)
+        src.stop()
+    }
+
+    @Test fun theEndOfAShownProgrammeReloadsNixTv() {
+        val now = FakeNixProvider.NOW
+        val min = 60_000L
+        val clock = NixClock.now
+        NixClock.now = { now }
+        try {
+            Robolectric.setupContentProvider(MutableNixProvider::class.java, NixTvContract.AUTHORITY)
+            MutableNixProvider.channels = listOf(MutableNixProvider.channel("Horizon", "Le journal", now - 20 * min, now + 5 * min))
+            val src = NixTvSource(ctx)
+            val got = ArrayList<NixSnapshot>()
+            src.start { got += it }; drain()
+            val reads = MutableNixProvider.reads
+            src.reloadIfEnded(now + 4 * min); drain()
+            assertEquals("programme pas fini : NixTV n'est pas relu", reads, MutableNixProvider.reads)
+            // NixTV, gelé en arrière-plan, n'a pas prévenu : le lanceur relit à la fin du programme.
+            MutableNixProvider.channels = listOf(MutableNixProvider.channel("Horizon", "Le film", now + 5 * min, now + 100 * min))
+            NixClock.now = { now + 5 * min }
+            src.reloadIfEnded(now + 5 * min); drain()
+            assertEquals("Le film", got.last().channels.single().subtitle)
+            // Fin du film, mais le guide n'a rien après : NixTV est relu une fois, pas en boucle.
+            NixClock.now = { now + 101 * min }
+            val before = MutableNixProvider.reads
+            src.reloadIfEnded(now + 101 * min); drain()
+            val after = MutableNixProvider.reads
+            assertTrue(after > before)
+            src.reloadIfEnded(now + 102 * min); drain()
+            assertEquals(after, MutableNixProvider.reads)
+            src.stop()
+        } finally { NixClock.now = clock }
+    }
+
+    @Test fun nextEndIgnoresFinishedAndMissingTimes() {
+        val snap = NixSnapshot(
+            channels = listOf(NixItem(1, "chaine", "A", endMs = 0L, target = "a"), NixItem(2, "chaine", "B", endMs = 500L, target = "b"),
+                NixItem(3, "chaine", "C", endMs = 900L, target = "c")),
+            live = listOf(NixItem(4, "match", "D", endMs = 700L, target = "d")),
+            resume = listOf(NixItem(5, "film", "E", endMs = 600L, target = "e")),
+        )
+        assertEquals(700L, snap.nextEndAfter(500L))
+        assertEquals(Long.MAX_VALUE, snap.nextEndAfter(900L))
     }
 
     @Test fun openIntentTargetsNixTvWithOpaqueId() {
