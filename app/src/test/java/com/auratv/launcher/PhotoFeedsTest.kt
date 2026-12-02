@@ -18,6 +18,15 @@ class PhotoFeedsTest {
         assertEquals("Dunes of Namibia", p[1].title) // no "title": taken from the copyright line
     }
 
+    @Test fun bingPhotosAreTitledInFrench() {
+        // NixTV Home est en français : titres et légendes de l'économiseur aussi.
+        assertTrue(PhotoFeeds.bingUrl().contains("mkt=fr-FR"))
+        val p = PhotoFeeds.parseBing("""{"images":[{"startdate":"20261202","url":"/th?id=OHR.Bled_FR-FR1_1920x1080.jpg",
+            "copyright":"Le lac de Bled, Slovénie (© Jane Doe/Getty Images)","title":"Une île au milieu du lac"}]}""")
+        assertEquals("Une île au milieu du lac", p.single().title)
+        assertEquals("Jane Doe/Getty Images", p.single().credit)
+    }
+
     @Test fun bingEmptyOrBroken() {
         assertTrue(PhotoFeeds.parseBing("""{"images":[]}""").isEmpty())
         assertTrue(PhotoFeeds.parseBing("""{}""").isEmpty())

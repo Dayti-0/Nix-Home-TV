@@ -11,8 +11,8 @@ object PhotoFeeds {
 
     data class Photo(val url: String, val title: String, val credit: String, val date: String)
 
-    /** Bing's homepage archive: the last [n] daily images (newest first), 1920×1080. */
-    fun bingUrl(n: Int = 8, market: String = "en-US") =
+    /** Bing's homepage archive: the last [n] daily images (newest first), 1920×1080, titled in French. */
+    fun bingUrl(n: Int = 8, market: String = "fr-FR") =
         "https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=$n&mkt=$market"
 
     fun parseBing(json: String): List<Photo> {
