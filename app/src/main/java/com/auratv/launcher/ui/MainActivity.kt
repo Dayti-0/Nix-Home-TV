@@ -1,10 +1,8 @@
 package com.auratv.launcher.ui
 
-import android.Manifest
 import android.app.Activity
 import android.content.ComponentCallbacks2
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
@@ -67,6 +65,8 @@ class MainActivity : Activity() {
     private lateinit var date: TextView
     private lateinit var chipApps: ChipButton
     private lateinit var chipWifi: ChipButton
+    /** Normal Home only (kids mode has no network chip). */
+    private var network: NetworkChip? = null
     private lateinit var chipSettings: ChipButton
     private lateinit var chipKids: ChipButton
     private lateinit var heroTitle: TextView
@@ -186,6 +186,7 @@ class MainActivity : Activity() {
         hero = NixHero(this, heroBackdrop,
             previewAllowed = { homeVisible && overlays.isEmpty() && kidsHome == null && !family.active },
             keyOf = ::cellKey)
+        network = NetworkChip(this, chipWifi) { checkForUpdate() }
         trace.mark("views")
         wallpaper = WallpaperController(wallpaperView, prefs, WallpaperCatalog(this), wallpaperCallbacks)
         wallpaper.refresh(animate = false)
@@ -259,12 +260,11 @@ class MainActivity : Activity() {
         wallpaper.onStart()
         noteUserActivity() // motion runs again for a while whenever Home comes back
         refreshRecents()
-        updateWifiChip()
+        // Also when the network comes back: a TV that just woke up often connects after Home appears.
+        network?.start()
         // Screensaver photos are fetched only if Aura is actually the TV's chosen screensaver.
         if (com.auratv.launcher.screensaver.ScreensaverPhotos.isChosenScreensaver(this))
             com.auratv.launcher.screensaver.ScreensaverPhotos.refreshIfStale(this, prefs)
-        @Suppress("DEPRECATION")
-        registerReceiver(netReceiver, android.content.IntentFilter(android.net.ConnectivityManager.CONNECTIVITY_ACTION))
     }
 
     private val keepLight = Runnable {
@@ -290,54 +290,7 @@ class MainActivity : Activity() {
         wallpaper.onStop()
         nixSource.stop()
         Bg.main.removeCallbacks(idleMotionPause)
-        try { unregisterReceiver(netReceiver) } catch (_: Exception) {}
-    }
-
-    /** Aussi au retour du réseau : une télé qui démarre se connecte souvent après l'accueil. */
-    private val netReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(c: android.content.Context, i: Intent) { updateWifiChip(); checkForUpdate() }
-    }
-
-    /** The network chip shows the Wi-Fi name, "Ethernet" or "Hors ligne"; selecting it opens network settings. */
-    private fun updateWifiChip() {
-        val cm = getSystemService(CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-        @Suppress("DEPRECATION")
-        val net = try { cm?.activeNetworkInfo } catch (_: Exception) { null }
-        @Suppress("DEPRECATION")
-        val online = net?.isConnected == true
-        @Suppress("DEPRECATION")
-        val isWifi = online && net?.type == android.net.ConnectivityManager.TYPE_WIFI
-        fun clean(s: String?) = s?.trim()?.trim('"')?.takeIf { it.isNotEmpty() && it != "<unknown ssid>" && it != "0x" }
-        val ssid = if (isWifi) {
-            // Android 8.1+ reveals the network name only to apps with location permission (and with
-            // location services on); older TVs and some vendors also report it in NetworkInfo.extraInfo.
-            clean(try {
-                @Suppress("DEPRECATION")
-                (applicationContext.getSystemService(WIFI_SERVICE) as? android.net.wifi.WifiManager)?.connectionInfo?.ssid
-            } catch (_: Exception) { null }) ?: clean(@Suppress("DEPRECATION") net?.extraInfo)
-        } else null
-        @Suppress("DEPRECATION")
-        val wired = online && net?.type == android.net.ConnectivityManager.TYPE_ETHERNET
-        chipWifi.text = when { !online -> "Hors ligne"; isWifi -> ssid ?: "Wi-Fi"; wired -> "Ethernet"; else -> "Connecté" }
-        chipWifi.glyph = when { !online -> ChipButton.ICON_OFFLINE; isWifi -> ChipButton.ICON_WIFI; else -> ChipButton.ICON_ETHERNET }
-        if (isWifi && ssid == null) askForWifiNameOnce()
-    }
-
-    /**
-     * Asks once for the permission Android 8.1+ requires to read the Wi-Fi network's name. Android's
-     * own dialog only says "location", so Aura first explains why and that saying no is fine.
-     * Aura uses it for nothing else; declining just keeps the chip saying "Wi-Fi".
-     */
-    private fun askForWifiNameOnce() {
-        if (Build.VERSION.SDK_INT < 27 || overlays.isNotEmpty()) return
-        val perm = Manifest.permission.ACCESS_COARSE_LOCATION
-        if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) return
-        if (prefs.sp.getBoolean("asked_wifi_name", false)) return
-        prefs.sp.edit().putBoolean("asked_wifi_name", true).apply()
-        openOverlay(ConfirmOverlay(this, WIFI_NAME_HEADING, WIFI_NAME_MESSAGE, listOf(
-            "Continuer" to { try { requestPermissions(arrayOf(perm), REQ_WIFI_NAME) } catch (_: Exception) {} },
-            "Passer" to {},
-        )))
+        network?.stop()
     }
 
     override fun onDestroy() {
@@ -1486,7 +1439,7 @@ class MainActivity : Activity() {
     // =====================================================================
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        if (requestCode == REQ_WIFI_NAME) updateWifiChip() else backup.onPermissionResult(requestCode, grantResults)
+        if (network?.onPermissionResult(requestCode) != true) backup.onPermissionResult(requestCode, grantResults)
     }
 
     @Deprecated("Android activity result callback")
@@ -1519,12 +1472,6 @@ class MainActivity : Activity() {
     companion object {
         private const val TAG = "Aura"
         private const val IDLE_MOTION_PAUSE_MS = 45_000L
-        private const val REQ_WIFI_NAME = 8
         private const val SETUP_RETURN_MS = 120_000L
-        const val WIFI_NAME_HEADING = "Afficher le nom de votre Wi-Fi ?"
-        const val WIFI_NAME_MESSAGE = "Android demande l’autorisation de localisation avant qu’une appli puisse lire le nom de " +
-            "votre réseau Wi-Fi. NixTV Home s’en sert uniquement pour afficher ce nom sur l’accueil et n’utilise jamais votre position.\n" +
-            "Si vous préférez, choisissez Passer, ou \u201cNe pas autoriser\u201d à l’écran suivant. NixTV Home fonctionne pareil ; " +
-            "le bouton affiche simplement \u201cWi-Fi\u201d."
     }
 }
