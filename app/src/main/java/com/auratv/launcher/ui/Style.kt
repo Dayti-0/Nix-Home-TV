@@ -62,8 +62,9 @@ object Style {
         return if (l > 200f) Color.argb(230, 16, 18, 24) else Color.WHITE
     }
 
-    fun panelBackground(radiusDp: Float = 18f, opaque: Boolean = false): GradientDrawable = GradientDrawable().apply {
-        setColor(if (opaque) withAlpha(theme.panel, 255) else theme.panel)
+    /** Cards and dialogs are opaque: text behind a translucent card stays readable and muddles it. */
+    fun panelBackground(radiusDp: Float = 18f): GradientDrawable = GradientDrawable().apply {
+        setColor(withAlpha(theme.panel, 255))
         cornerRadius = radiusDp * com.auratv.launcher.util.Dp.density
         setStroke(1.dp, theme.panelStroke)
     }

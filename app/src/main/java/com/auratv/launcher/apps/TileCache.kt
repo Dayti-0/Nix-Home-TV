@@ -137,8 +137,7 @@ class TileCache(private val ctx: Context) {
         // background can continue seamlessly into the card, just like a TV banner.
         val sample = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
         val old = Rect(artwork.bounds)
-        artwork.setBounds(0, 0, 24, 24)
-        artwork.draw(Canvas(sample))
+        drawScaled(artwork, Canvas(sample), 0, 0, 24, 24)
         val edge = sample.getPixel(12, 0)
         fun matchesEdge(x: Int, y: Int): Boolean {
             val pixel = sample.getPixel(x, y)
@@ -185,8 +184,7 @@ class TileCache(private val ctx: Context) {
         }
         sample.recycle()
         if (artwork is BitmapDrawable) artwork.setFilterBitmap(true)
-        artwork.setBounds(left, top, left + dw, top + dh)
-        artwork.draw(c)
+        drawScaled(artwork, c, left, top, dw, dh)
         artwork.bounds = old
         if (solid) {
             val shade = TileTone.shadeAlpha(TileTone.luma(Color.red(edge), Color.green(edge), Color.blue(edge)))
@@ -239,6 +237,27 @@ class TileCache(private val ctx: Context) {
         /** Hard cap for the disk cache (about 3–4x a typical TV's tiles at two sizes). */
         private const val DISK_BYTES = 24L * 1024 * 1024
         /** Bump when the tile artwork style changes so disk caches re-render. */
-        private const val STYLE = 7 // Keep native artwork proportions and extend solid icon backgrounds.
+        private const val STYLE = 8 // XML banners drawn at their own size, then scaled.
     }
+}
+
+/**
+ * Draws [d] in the box as if drawn at its own size, then scaled. XML banners (layer-lists,
+ * insets) place their logo with fixed dp margins: drawn straight into a smaller box, those
+ * margins swallow the logo and the card comes out blank.
+ */
+internal fun drawScaled(d: Drawable, c: Canvas, left: Int, top: Int, w: Int, h: Int) {
+    val iw = d.intrinsicWidth
+    val ih = d.intrinsicHeight
+    if (iw <= 0 || ih <= 0) {
+        d.setBounds(left, top, left + w, top + h)
+        d.draw(c)
+        return
+    }
+    val save = c.save()
+    c.translate(left.toFloat(), top.toFloat())
+    c.scale(w.toFloat() / iw, h.toFloat() / ih)
+    d.setBounds(0, 0, iw, ih)
+    d.draw(c)
+    c.restoreToCount(save)
 }

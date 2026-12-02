@@ -9,7 +9,14 @@ Code de version 109. Contrat NixTV inchangé (version 2.1).
   - NixTV Home se croyait l’écran d’accueil dès qu’il avait le rôle « Accueil », alors que la touche Accueil ouvrait encore le lanceur Google (filtre prioritaire) : il propose désormais la bonne solution (`tv-cleanup --replace-home`, vérifié), et `aura-setup --set-home` le signale aussi ;
   - la date s’affichait dans la langue de la télé (« WEDNESDAY ») : elle est toujours en français ;
   - au premier démarrage, fermer la proposition « écran d’accueil » pouvait laisser le focus sur « Ajouter » en bout de rangée ;
-  - le grand fond flouté d’une bannière blanche éblouissait : sa luminosité est plafonnée.
+  - le grand fond flouté d’une bannière blanche éblouissait : sa luminosité est plafonnée ;
+  - une bannière d’appli dessinée en XML (logo placé par des marges) donnait une carte vide : elle est dessinée à sa taille puis réduite ;
+  - la puce réseau montrait l’icône Wi-Fi en Ethernet : icône filaire en Ethernet, Wi-Fi barré hors ligne ;
+  - « Toutes les applis » et Paramètres : plus de bande claire sous les puces ; le contenu coupé en haut ou en bas se fond dans le panneau au lieu d’être tranché ;
+  - menus et fenêtres opaques : le texte de l’écran derrière ne transparaît plus ;
+  - « 12 h » / « 24 h » au lieu de « 12-hour » / « 24-hour » ; « Choisissez un code » tient sur une ligne ;
+  - mode enfants : un long nom d’appli ne passe plus sous la lune ; « Lancer » sans appli choisie ouvre directement la liste.
+- Mise à jour automatique vérifiée de bout en bout sur ce système : 1.0.9 → 1.0.10 installée sans confirmation, l’accueil revient seul.
 - Les cartes NixTV ne sont plus recréées à chaque mise à jour de NixTV : la carte sélectionnée ne rejoue plus son zoom ni son halo.
 - La barre d’avancement reste visible sur la chaîne sélectionnée (elle passait sous le contour).
 - Menu d’une appli : la vignette de l’en-tête n’est plus déformée.

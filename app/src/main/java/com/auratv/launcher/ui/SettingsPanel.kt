@@ -94,7 +94,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     private val sideItems = ArrayList<SideItem>()
     private val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
     // Clipped top and bottom (rows never draw over the heading), open at the sides (focus rings).
-    private val scroll = EdgeSafeScrollView(ctx, focusMargin = 10.dp, sideOverflow = 16.dp).apply {
+    private val scroll = EdgeSafeScrollView(ctx, focusMargin = 32.dp, sideOverflow = 16.dp, fade = 24.dp).apply {
         setPadding(0, 6.dp, 0, 60.dp)
         addView(list)
     }
@@ -546,7 +546,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             Section("Affichage"),
             Toggle("Afficher l’heure", get = { p.showClock }, set = { p.showClock = it; activity.applyAppearance() }),
             Toggle("Afficher la date", get = { p.showDate }, set = { p.showDate = it; activity.applyAppearance() }),
-            Choice("Format de l’heure", listOf("Système", "12-hour", "24-hour"), { p.clockFormat }, { p.clockFormat = it; activity.applyAppearance() }),
+            Choice("Format de l’heure", listOf("Système", "12 h", "24 h"), { p.clockFormat }, { p.clockFormat = it; activity.applyAppearance() }),
             Choice("Fond", listOf("Uni", "Lueur d’ambiance"), { if (p.wallpaperType == Prefs.TYPE_GLOW) 1 else 0 }, {
                 p.wallpaperType = if (it == 1) Prefs.TYPE_GLOW else Prefs.TYPE_SOLID
                 activity.wallpaper.refresh(); activity.applyAppearance()
@@ -600,19 +600,14 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     private fun kidsPage() = Page("Mode enfants") {
         val family = activity.family
+        val chosen = activity.repo.apps.count { it.packageName in family.allowed }
         listOf(
-            Action("Lancer le mode enfants", "N’affiche que les applis choisies. Sortie avec votre code.") { activity.startKidsMode() },
-            Nav("Applis visibles par les enfants", { "${activity.repo.apps.count { it.packageName in family.allowed }} choisie(s)" }) {
-                push(Page("Applis visibles par les enfants") {
-                    val selected = family.allowed
-                    AppOrdering.sortForAllApps(activity.repo.apps, 0).map { app ->
-                        Pick(app.label, null, app.packageName in selected, null) {
-                            family.allowed = if (app.packageName in selected) selected - app.packageName else selected + app.packageName
-                            reload()
-                        }
-                    }
-                })
+            Action("Lancer le mode enfants", "N’affiche que les applis choisies. Sortie avec votre code.") {
+                // Nothing chosen yet: go straight to the list instead of only saying so.
+                if (chosen > 0) activity.startKidsMode()
+                else { activity.toast("Choisissez d’abord les applis visibles par les enfants"); push(kidsAppsPage()) }
             },
+            Nav("Applis visibles par les enfants", { "$chosen choisie(s)" }) { push(kidsAppsPage()) },
             Choice("Décor", listOf("Automatique", "Jour", "Nuit"), { p.kidsScenery },
                 { p.kidsScenery = it }, "Automatique : jour de 6 h à 18 h sur cette télé."),
             Action("Choisir ou changer le code", "Code oublié ? Réinstallez NixTV Home pour effacer ses données.") {
@@ -624,6 +619,17 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                 if (family.hasPin) activity.pin.verify(save) else activity.pin.set(save)
             }
         )
+    }
+
+    private fun kidsAppsPage() = Page("Applis visibles par les enfants") {
+        val family = activity.family
+        val selected = family.allowed
+        AppOrdering.sortForAllApps(activity.repo.apps, 0).map { app ->
+            Pick(app.label, null, app.packageName in selected, null) {
+                family.allowed = if (app.packageName in selected) selected - app.packageName else selected + app.packageName
+                reload()
+            }
+        }
     }
 
     fun resumeRemoteSetup() {

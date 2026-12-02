@@ -128,11 +128,12 @@ class PanelBackdrop(c: Context, private val solidDp: Float) : View(c) {
             fade.shader = LinearGradient(0f, top, 0f, solid, Style.withAlpha(t.panel, 0), panel, Shader.TileMode.CLAMP)
             fadeFor = panel
         }
+        // The header's light shade continues under the fade: no brighter strip below the chips.
+        fill.color = Style.withAlpha(t.shade, 90)
+        cv.drawRect(0f, 0f, width.toFloat(), solid, fill)
         cv.drawRect(0f, top, width.toFloat(), solid, fade)
         fill.color = panel
         cv.drawRect(0f, solid, width.toFloat(), height.toFloat(), fill)
-        fill.color = Style.withAlpha(t.shade, 90)
-        cv.drawRect(0f, 0f, width.toFloat(), top, fill)
     }
 }
 

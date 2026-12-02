@@ -298,7 +298,7 @@ class MainActivity : Activity() {
         override fun onReceive(c: android.content.Context, i: Intent) { updateWifiChip(); checkForUpdate() }
     }
 
-    /** The Wi-Fi chip shows the network name (or "Hors ligne"); selecting it opens network settings. */
+    /** The network chip shows the Wi-Fi name, "Ethernet" or "Hors ligne"; selecting it opens network settings. */
     private fun updateWifiChip() {
         val cm = getSystemService(CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
         @Suppress("DEPRECATION")
@@ -316,7 +316,10 @@ class MainActivity : Activity() {
                 (applicationContext.getSystemService(WIFI_SERVICE) as? android.net.wifi.WifiManager)?.connectionInfo?.ssid
             } catch (_: Exception) { null }) ?: clean(@Suppress("DEPRECATION") net?.extraInfo)
         } else null
-        chipWifi.text = when { !online -> "Hors ligne"; isWifi -> ssid ?: "Wi-Fi"; else -> "Ethernet" }
+        @Suppress("DEPRECATION")
+        val wired = online && net?.type == android.net.ConnectivityManager.TYPE_ETHERNET
+        chipWifi.text = when { !online -> "Hors ligne"; isWifi -> ssid ?: "Wi-Fi"; wired -> "Ethernet"; else -> "Connecté" }
+        chipWifi.glyph = when { !online -> ChipButton.ICON_OFFLINE; isWifi -> ChipButton.ICON_WIFI; else -> ChipButton.ICON_ETHERNET }
         if (isWifi && ssid == null) askForWifiNameOnce()
     }
 

@@ -66,7 +66,8 @@ class KidsHome(private val activity: MainActivity) : FrameLayout(activity) {
         includeFontPadding = false
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
-        setPadding(activity.safeH, 0, activity.safeH, 0)
+        // A long name stops before the right quarter of the sky (sun, moon, stars, low cloud).
+        setPadding(activity.safeH, 0, (activity.resources.displayMetrics.widthPixels * 0.25f).toInt(), 0)
     }
     private val row = HomeRow(activity).apply {
         spacing = 18.dp - TileCell.GLOW_PAD.dp

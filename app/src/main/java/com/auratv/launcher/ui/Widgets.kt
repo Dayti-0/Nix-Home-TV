@@ -50,12 +50,17 @@ class ScrimView(context: Context) : View(context) {
  * the brand or the clock. Left and right are not clipped, so a scaled focus card, its ring and glow
  * stay whole at the first and last columns. The clip is a RenderNode property (no extra layer).
  * [focusMargin] keeps the scaled ring/glow of a focused item inside the clip when it is scrolled
- * into view at either edge.
+ * into view at either edge. Rows cut by an edge fade over [fade] px into the opaque panel colour
+ * (the page's background), so nothing ends in a hard line; keep [fade] within [focusMargin].
  */
-class EdgeSafeScrollView(context: Context, private val focusMargin: Int, private val sideOverflow: Int) :
+class EdgeSafeScrollView(context: Context, private val focusMargin: Int, private val sideOverflow: Int, private val fade: Int = 0) :
     android.widget.ScrollView(context) {
 
     private val clip = Rect()
+    private val fadePaint = Paint()
+    private var fadeColor = 0
+    private var fadeIn: Shader? = null
+    private var fadeOut: Shader? = null
 
     init {
         // On Android 7 a ScrollView is focusable itself; without this, ◀/▼ can park focus on the
@@ -80,13 +85,42 @@ class EdgeSafeScrollView(context: Context, private val focusMargin: Int, private
         padded.bottom += focusMargin
         return super.computeScrollDeltaToGetChildRectOnScreen(padded)
     }
+
+    /** Painted over the content (no offscreen layer, unlike Android's own fading edges). */
+    override fun dispatchDraw(c: Canvas) {
+        super.dispatchDraw(c)
+        val child = getChildAt(0)
+        if (fade <= 0 || child == null) return
+        val maxScroll = (child.height - (height - paddingTop - paddingBottom)).coerceAtLeast(0)
+        val above = scrollY.coerceIn(0, maxScroll)
+        val below = maxScroll - above
+        if (above == 0 && below == 0) return
+        val panel = Style.withAlpha(Style.theme.panel, 255)
+        if (panel != fadeColor || fadeIn == null) {
+            fadeColor = panel
+            val clear = Style.withAlpha(panel, 0)
+            fadeIn = LinearGradient(0f, 0f, 0f, fade.toFloat(), panel, clear, Shader.TileMode.CLAMP)
+            fadeOut = LinearGradient(0f, 0f, 0f, fade.toFloat(), clear, panel, Shader.TileMode.CLAMP)
+        }
+        // Strength follows the distance left to scroll, so the fade eases out at either end.
+        fun edge(y: Int, shader: Shader?, left: Int) {
+            fadePaint.shader = shader
+            fadePaint.alpha = (255 * left.coerceAtMost(fade) / fade)
+            val save = c.save()
+            c.translate(0f, y.toFloat())
+            c.drawRect(-sideOverflow.toFloat(), 0f, (width + sideOverflow).toFloat(), fade.toFloat(), fadePaint)
+            c.restoreToCount(save)
+        }
+        if (above > 0) edge(scrollY, fadeIn, above)
+        if (below > 0) edge(scrollY + height - fade, fadeOut, below)
+    }
 }
 
 /**
  * Pill-shaped quick action on Home ("Toutes les applis", the Wi-Fi network, "Mode enfants", "Paramètres"): a drawn glyph and a
  * short label. Focused = filled with the theme text colour (dark glyph), slightly enlarged.
  */
-class ChipButton(context: Context, private val icon: Int, text: String) : View(context) {
+class ChipButton(context: Context, icon: Int, text: String) : View(context) {
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
     private val fg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 13f * com.auratv.launcher.util.Dp.density
@@ -99,6 +133,9 @@ class ChipButton(context: Context, private val icon: Int, text: String) : View(c
     }
     var text: String = text
         set(v) { if (field != v) { field = v; contentDescription = v; requestLayout(); invalidate() } }
+    /** The network chip switches between Wi-Fi, Ethernet and offline. */
+    var glyph: Int = icon
+        set(v) { if (field != v) { field = v; invalidate() } }
 
     init {
         isFocusable = true
@@ -158,7 +195,7 @@ class ChipButton(context: Context, private val icon: Int, text: String) : View(c
         p.color = ink
         p.strokeWidth = 1.6f * com.auratv.launcher.util.Dp.density
         p.strokeCap = Paint.Cap.ROUND
-        when (icon) {
+        when (glyph) {
             ICON_GRID -> {
                 p.style = Paint.Style.FILL
                 val cell = s * 0.4f; val g = s * 0.2f
@@ -167,15 +204,33 @@ class ChipButton(context: Context, private val icon: Int, text: String) : View(c
                     c.drawRoundRect(l, t, l + cell, t + cell, cell * 0.25f, cell * 0.25f, p)
                 }
             }
-            ICON_WIFI -> {
+            ICON_WIFI, ICON_OFFLINE -> {
                 p.style = Paint.Style.STROKE
                 val cx = x + s / 2; val cy = y + s * 0.92f
                 for (k in 1..3) {
                     val rad = s * 0.28f * k
                     c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 225f, 90f, false, p)
                 }
+                if (glyph == ICON_OFFLINE) c.drawLine(x + s * 0.05f, y + s * 0.1f, x + s * 0.95f, y + s, p)
                 p.style = Paint.Style.FILL
                 c.drawCircle(cx, cy - s * 0.04f, s * 0.08f, p)
+            }
+            ICON_ETHERNET -> {
+                // Câble réseau : une box reliée à trois prises.
+                p.style = Paint.Style.FILL
+                val b = s * 0.28f; val rr = b * 0.25f
+                val top = y + s * 0.04f; val bottom = y + s * 0.96f
+                c.drawRoundRect(x + (s - b) / 2, top, x + (s + b) / 2, top + b, rr, rr, p)
+                for (i in 0..2) {
+                    val l = x + i * (s - b) / 2
+                    c.drawRoundRect(l, bottom - b, l + b, bottom, rr, rr, p)
+                }
+                p.style = Paint.Style.STROKE
+                val bus = y + s * 0.5f
+                c.drawLine(x + s / 2, top + b, x + s / 2, bottom - b, p)
+                c.drawLine(x + b / 2, bus, x + s - b / 2, bus, p)
+                c.drawLine(x + b / 2, bus, x + b / 2, bottom - b, p)
+                c.drawLine(x + s - b / 2, bus, x + s - b / 2, bottom - b, p)
             }
             ICON_GEAR, ICON_KIDS -> {
                 settingsGlyph?.apply {
@@ -190,7 +245,9 @@ class ChipButton(context: Context, private val icon: Int, text: String) : View(c
     companion object {
         const val ICON_GRID = 0
         const val ICON_WIFI = 1
+        const val ICON_ETHERNET = 2
         const val ICON_GEAR = 3
+        const val ICON_OFFLINE = 4
         const val ICON_KIDS = 5
     }
 }

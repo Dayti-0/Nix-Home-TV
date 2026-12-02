@@ -31,11 +31,11 @@ class FamilyPin(private val activity: MainActivity, private val family: FamilySe
         val pad = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = Style.panelBackground(20f, opaque = true)
+            background = Style.panelBackground(20f)
             setPadding(20.dp, 15.dp, 20.dp, 15.dp)
         }
         val title = TextView(activity).apply {
-            text = if (setting) "Choisissez un code à 4 chiffres" else "Entrez le code"
+            text = if (setting) "Choisissez un code" else "Entrez le code"
             accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
             gravity = Gravity.CENTER
             sizeDp(24f)
@@ -71,7 +71,7 @@ class FamilyPin(private val activity: MainActivity, private val family: FamilySe
         fun showError(message: String) {
             retry = true
             mask.background = familySurface(Style.theme.placeholder, errorEdge, 10)
-            title.text = if (setting) "Choisissez un code à 4 chiffres" else "Entrez le code"
+            title.text = if (setting) "Choisissez un code" else "Entrez le code"
             feedback.text = message
             display()
         }

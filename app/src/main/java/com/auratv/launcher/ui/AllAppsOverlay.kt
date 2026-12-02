@@ -25,7 +25,7 @@ class AllAppsOverlay(activity: MainActivity, private val pickFavorites: Boolean 
     }
     // Clipped top and bottom so scrolled rows never draw over the title, brand or clock; open at the
     // sides so the first and last columns keep their full focus glow. The margin covers the glow.
-    private val scroll = EdgeSafeScrollView(ctx, focusMargin = (TileCell.GLOW_PAD + 4).dp, sideOverflow = activity.safeH).apply {
+    private val scroll = EdgeSafeScrollView(ctx, focusMargin = (TileCell.GLOW_PAD + 4).dp, sideOverflow = activity.safeH, fade = 16.dp).apply {
         addView(grid)
     }
     private val count = TextView(ctx).apply { sizeDp(15f) }
