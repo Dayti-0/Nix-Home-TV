@@ -622,7 +622,8 @@ class MainActivity : Activity() {
         }
         heroDesc.text = desc
         heroDesc.visibility = if (desc.isEmpty()) View.GONE else View.VISIBLE
-        val p = item?.progress(now)
+        // Pas de barre vide (match ou programme pas encore commencé), comme sur les cartes.
+        val p = item?.progress(now)?.takeIf { it > 0f }
         heroProgress.visibility = if (p != null) View.VISIBLE else View.GONE
         if (p != null) heroProgress.progress = p
     }

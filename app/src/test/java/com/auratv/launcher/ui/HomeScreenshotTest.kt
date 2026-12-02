@@ -81,6 +81,9 @@ class HomeScreenshotTest {
 
     private fun focused(a: MainActivity): View? = a.window.decorView.findFocus()
 
+    private fun views(v: View): List<View> =
+        listOf(v) + if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { views(v.getChildAt(it)) } else emptyList()
+
     /** Flèche de la télécommande : même recherche de focus que ViewRootImpl (rangées incluses). */
     private fun key(a: MainActivity, code: Int) {
         val dir = when (code) {
@@ -133,7 +136,13 @@ class HomeScreenshotTest {
 
         key(a, KeyEvent.KEYCODE_DPAD_DOWN)
         assertTrue("rangée des matchs", (focused(a) as TileCell).media?.isMatch == true)
+        // Match pas encore commencé : pas de barre d'avancement vide sous le grand titre.
+        assertEquals("Lille – Nantes", (focused(a) as TileCell).media?.title)
+        assertTrue(views(a.window.decorView).none { it is ProgressLine && it.isShown })
         capture(a, "accueil-direct")
+        key(a, KeyEvent.KEYCODE_DPAD_LEFT)
+        assertTrue("match en cours : la barre est là", views(a.window.decorView).any { it is ProgressLine && it.isShown })
+        key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
 
         key(a, KeyEvent.KEYCODE_DPAD_DOWN)
         assertEquals("film", (focused(a) as TileCell).media?.kind)
