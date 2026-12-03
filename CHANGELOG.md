@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.12 — Nom du Wi-Fi : la question ne se perd plus (2026-12-03)
+
+Code de version 112. Contrat NixTV inchangé (version 2.1).
+
+- La proposition d’afficher le nom du Wi-Fi revient tant qu’on n’y a pas répondu : fermée par Accueil ou Retour, elle ne revenait jamais et la puce restait sur « Wi-Fi ». Elle est reposée une fois à tous, même si elle avait été vue en 1.0.10 ou 1.0.11.
+- Tant que le nom est caché, OK sur la puce « Wi-Fi » repropose l’explication, avec un accès aux réglages Wi-Fi.
+- Vérifié sur Android TV 14 en Wi-Fi seul (émulateur) : explication, demande d’Android, puis le nom du réseau sur la puce.
+
 ## 1.0.11 — Typographie (2026-12-02)
 
 Code de version 111. Contrat NixTV inchangé (version 2.1).
