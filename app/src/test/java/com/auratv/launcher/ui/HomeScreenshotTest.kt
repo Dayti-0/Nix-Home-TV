@@ -323,16 +323,6 @@ class HomeScreenshotTest {
     private fun texts(v: View): List<String> = if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
         else listOfNotNull((v as? android.widget.TextView)?.takeIf { it.isShown }?.text?.toString())
 
-    /** Clicks the choice whose label is [label] (the clickable row around that text). */
-    private fun clickChoice(v: View, label: String): Boolean {
-        if (v is android.widget.TextView && v.isShown && v.text.toString() == label) {
-            var p: View? = v
-            while (p != null && !p.isClickable) p = p.parent as? View
-            return p?.performClick() == true
-        }
-        return v is android.view.ViewGroup && (0 until v.childCount).any { clickChoice(v.getChildAt(it), label) }
-    }
-
     @Test fun withoutPermissionTheQuestionStaysUntilAnsweredAndTheChipOffersItAgain() {
         tvMode()
         installApp("org.exemple.films", "Films Plus")
@@ -350,8 +340,12 @@ class HomeScreenshotTest {
         controller.restart().start().resume()
         settle(900)
         assertTrue("reproposée tant qu'on n'a pas répondu", texts(a.window.decorView).contains(NetworkChip.HEADING))
-        // « Passer » : elle ne revient plus d'elle-même…
-        assertTrue(clickChoice(a.window.decorView, "Passer")); settle(600)
+        // « Passer », choisi avec les vraies touches (▼ puis OK) : elle ne revient plus d'elle-même…
+        key(a, KeyEvent.KEYCODE_DPAD_DOWN)
+        a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+        a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+        settle(600)
+        assertTrue("OK sur « Passer » ferme la carte", texts(a.window.decorView).none { it == NetworkChip.HEADING })
         controller.pause().stop()
         controller.restart().start().resume()
         settle(900)
