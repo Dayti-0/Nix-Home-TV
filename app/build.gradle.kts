@@ -18,8 +18,8 @@ android {
         // app to target at least 35 (PackageInstaller USER_ACTION_NOT_REQUIRED). 36 would first need
         // Back reworked: Android 16 stops calling onBackPressed for apps targeting it.
         targetSdk = 35
-        versionCode = 114
-        versionName = "1.0.14"
+        versionCode = 115
+        versionName = "1.0.15"
         // Fire TV Stick 4K is armeabi-v7a, but there is no native code, so the APK is ABI-neutral.
     }
 

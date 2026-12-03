@@ -10,6 +10,9 @@ Thanks for helping. A few things keep NixTV Home fast and safe:
   Home and Settings at 1920×1080 with a fake NixTV, written to `docs/ecrans`: for a UI change, look
   at what changed there. `tools/ui_check.py` still expects GlowHome's old English UI and needs
   updating before it can check NixTV Home on an emulator.
+- **NixTV rows on an emulator:** `./gradlew :testfixture:assembleNixtvDebug` builds a fake NixTV
+  (package `tv.nextv.app`, emulator only) whose favourite channels change programme every 3 minutes
+  without notifying, and which shows what NixTV Home asked it to open. Install it next to NixTV Home.
 - **Never test on a TV someone is watching.** The test scripts refuse real TVs, and
   `tools/aura-setup` stops if anything is playing. Please keep it that way.
 - **Never commit signing keys** (`keystore/`) or your own device details (IP addresses, reports).

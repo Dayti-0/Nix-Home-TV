@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.15 — Prête pour les prochains Android (2026-12-03)
+
+Code de version 115. Contrat NixTV inchangé (version 2.1).
+
+- **Mises à jour silencieuses aussi sur les prochaines versions d’Android** : NixTV Home cible désormais Android 15 (API 35). La version d’Android qui suivra Android 16 n’installera sans confirmation que les applis qui ciblent au moins cette version. Rien ne change à l’écran : l’accueil s’affiche à l’identique avec Android 15, et tous les tests passent aussi sur Android 15.
+- Vérifié sur un système Android TV 14 (émulateur) avec un faux NixTV : rangées affichées, programme suivant affiché tout seul à la fin du programme en cours, ouverture d’une chaîne dans NixTV, retour sur la même carte, paramètres parcourus à la télécommande.
+- Développement : faux NixTV pour l’émulateur (`./gradlew :testfixture:assembleNixtvDebug`), Robolectric 4.18.1.
+
 ## 1.0.14 — Entretien (2026-12-03)
 
 Code de version 114. Contrat NixTV inchangé (version 2.1).
