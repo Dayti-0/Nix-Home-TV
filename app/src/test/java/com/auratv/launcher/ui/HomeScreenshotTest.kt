@@ -320,17 +320,46 @@ class HomeScreenshotTest {
         controller.pause().stop().destroy()
     }
 
-    @Test fun withoutLocationPermissionTheChipSaysWifiAndExplainsOnce() {
+    private fun texts(v: View): List<String> = if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+        else listOfNotNull((v as? android.widget.TextView)?.takeIf { it.isShown }?.text?.toString())
+
+    /** Clicks the choice whose label is [label] (the clickable row around that text). */
+    private fun clickChoice(v: View, label: String): Boolean {
+        if (v is android.widget.TextView && v.isShown && v.text.toString() == label) {
+            var p: View? = v
+            while (p != null && !p.isClickable) p = p.parent as? View
+            return p?.performClick() == true
+        }
+        return v is android.view.ViewGroup && (0 until v.childCount).any { clickChoice(v.getChildAt(it), label) }
+    }
+
+    @Test fun withoutPermissionTheQuestionStaysUntilAnsweredAndTheChipOffersItAgain() {
         tvMode()
         installApp("org.exemple.films", "Films Plus")
         connectWifi("<unknown ssid>", -60) // ce que voit une appli sans l'autorisation
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val a = controller.get()
         settle(1500)
-        assertEquals("Wi-Fi", chips(a.window.decorView).single { it.glyph == ChipButton.ICON_WIFI }.text)
-        fun texts(v: View): List<String> = if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
-            else listOfNotNull((v as? android.widget.TextView)?.text?.toString())
+        val chip = chips(a.window.decorView).single { it.glyph == ChipButton.ICON_WIFI }
+        assertEquals("Wi-Fi", chip.text)
         assertTrue("l'explication avant la demande d'Android", texts(a.window.decorView).contains(NetworkChip.HEADING))
+        // Fermée sans réponse (Retour, touche Accueil) : elle revient à la visite suivante.
+        @Suppress("DEPRECATION") a.onBackPressed(); settle(600)
+        assertTrue(texts(a.window.decorView).none { it == NetworkChip.HEADING })
+        controller.pause().stop()
+        controller.restart().start().resume()
+        settle(900)
+        assertTrue("reproposée tant qu'on n'a pas répondu", texts(a.window.decorView).contains(NetworkChip.HEADING))
+        // « Passer » : elle ne revient plus d'elle-même…
+        assertTrue(clickChoice(a.window.decorView, "Passer")); settle(600)
+        controller.pause().stop()
+        controller.restart().start().resume()
+        settle(900)
+        assertTrue(texts(a.window.decorView).none { it == NetworkChip.HEADING })
+        // …mais choisir la puce la repropose, avec les réglages Wi-Fi en plus.
+        chip.performClick(); settle(600)
+        val shown = texts(a.window.decorView)
+        assertTrue(shown.toString(), shown.contains(NetworkChip.HEADING) && shown.contains("Réglages Wi-Fi"))
         controller.pause().stop().destroy()
     }
 
@@ -344,8 +373,6 @@ class HomeScreenshotTest {
         assertNotNull(focused)
         assertTrue("pas de carte NixTV", focused!!.media == null)
         val root = a.window.decorView
-        fun texts(v: View): List<String> = if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
-            else listOfNotNull((v as? android.widget.TextView)?.takeIf { it.visibility == View.VISIBLE && it.isShown }?.text?.toString())
         assertTrue(texts(root).none { it.equals("Chaînes favorites", true) })
         capture(a, "accueil-sans-nixtv")
         controller.pause().stop().destroy()

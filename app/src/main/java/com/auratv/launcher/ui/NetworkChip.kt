@@ -23,6 +23,8 @@ internal class NetworkChip(
     private val onConnectivityChange: () -> Unit,
 ) {
     private val wifi get() = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    /** The chip says "Wi-Fi" only because Android hides the network's name. */
+    private var nameHidden = false
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -68,8 +70,15 @@ internal class NetworkChip(
         chip.text = when { !online -> "Hors ligne"; isWifi -> ssid?.let(::shortName) ?: "Wi-Fi"; wired -> "Ethernet"; else -> "Connecté" }
         chip.glyph = when { !online -> ChipButton.ICON_OFFLINE; isWifi -> ChipButton.ICON_WIFI; else -> ChipButton.ICON_ETHERNET }
         chip.level = if (isWifi) signalLevel(info?.rssi ?: INVALID_RSSI) else -1
-        if (isWifi && ssid == null) askForWifiName()
+        nameHidden = isWifi && ssid == null
+        if (nameHidden) askForWifiName(auto = true)
     }
+
+    /**
+     * Selecting the chip while Android hides the network's name explains again how to show it, even
+     * after "Passer"; returns false when the caller should simply open the network settings.
+     */
+    fun onChipClicked(): Boolean = nameHidden && askForWifiName(auto = false)
 
     /** The system's own 0–4 Wi-Fi level (what its status bar shows), or -1 when unknown. */
     private fun signalLevel(rssi: Int): Int {
@@ -107,31 +116,40 @@ internal class NetworkChip(
         (activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager)?.isLocationEnabled != false
 
     /**
-     * Asks, once each, for what Android requires before it reveals the Wi-Fi network's name: the
-     * location permission (explained first, since Android's own dialog only says "location"), then,
-     * if the TV's location is off, to switch it on. Declining keeps the chip saying "Wi-Fi".
+     * Explains what Android requires before it reveals the Wi-Fi network's name: the location
+     * permission (Android's own dialog only says "location"), then, if the TV's location is off, to
+     * switch it on. Shown by itself until answered ("Continuer", "Passer"): closed with Home or Back,
+     * it comes back on the next visit. [auto] false: the chip was selected, so it is offered again
+     * whatever the earlier answer, with the Wi-Fi settings as another choice. Returns true if shown.
      */
-    private fun askForWifiName() {
-        if (Build.VERSION.SDK_INT < 27 || activity.topOverlay != null) return
+    private fun askForWifiName(auto: Boolean): Boolean {
+        if (Build.VERSION.SDK_INT < 27 || activity.topOverlay != null) return false
         val sp = activity.prefs.sp
-        if (!hasNamePermission()) {
-            if (sp.getBoolean(ASKED_PERMISSION, false)) return
-            sp.edit().putBoolean(ASKED_PERMISSION, true).apply()
-            val perms = if (Build.VERSION.SDK_INT >= 29)
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-            else arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)
-            activity.openOverlay(ConfirmOverlay(activity, HEADING, MESSAGE, listOf(
-                "Continuer" to { try { activity.requestPermissions(perms, REQ_WIFI_NAME) } catch (_: Exception) {} },
-                "Passer" to {},
-            )))
-        } else if (!locationOn()) {
-            if (sp.getBoolean(ASKED_LOCATION, false)) return
-            sp.edit().putBoolean(ASKED_LOCATION, true).apply()
-            activity.openOverlay(ConfirmOverlay(activity, HEADING, LOCATION_MESSAGE, listOf(
-                "Ouvrir les réglages" to { openLocationSettings() },
-                "Passer" to {},
-            )))
+        fun answered(key: String) = sp.edit().putBoolean(key, true).apply()
+        val wifiSettings = "Réglages Wi-Fi" to { activity.openSystemSettings(Settings.ACTION_WIFI_SETTINGS) }
+        val (key, message, choices) = when {
+            !hasNamePermission() -> {
+                val perms = if (Build.VERSION.SDK_INT >= 29)
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                else arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)
+                Triple(ASKED_PERMISSION, MESSAGE, mutableListOf(
+                    "Continuer" to {
+                        answered(ASKED_PERMISSION)
+                        try { activity.requestPermissions(perms, REQ_WIFI_NAME) } catch (_: Exception) {}
+                    },
+                    "Passer" to { answered(ASKED_PERMISSION) },
+                ))
+            }
+            !locationOn() -> Triple(ASKED_LOCATION, LOCATION_MESSAGE, mutableListOf(
+                "Ouvrir les réglages" to { answered(ASKED_LOCATION); openLocationSettings() },
+                "Passer" to { answered(ASKED_LOCATION) },
+            ))
+            else -> return false
         }
+        if (auto && sp.getBoolean(key, false)) return false
+        if (!auto) choices.add(1, wifiSettings)
+        activity.openOverlay(ConfirmOverlay(activity, HEADING, message, choices))
+        return true
     }
 
     private fun openLocationSettings() {

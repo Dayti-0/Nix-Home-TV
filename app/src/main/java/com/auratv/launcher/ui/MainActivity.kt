@@ -426,7 +426,9 @@ class MainActivity : Activity() {
 
         // ---- quick actions (top-right): everything else is one press away from Home ----
         chipApps = ChipButton(this, ChipButton.ICON_GRID, "Toutes les applis").apply { setOnClickListener { openAllApps() } }
-        chipWifi = ChipButton(this, ChipButton.ICON_WIFI, "Wi-Fi").apply { setOnClickListener { openSystemSettings(Settings.ACTION_WIFI_SETTINGS) } }
+        chipWifi = ChipButton(this, ChipButton.ICON_WIFI, "Wi-Fi").apply {
+            setOnClickListener { if (!network.onChipClicked()) openSystemSettings(Settings.ACTION_WIFI_SETTINGS) }
+        }
         // Settings = the TV's own settings (network, picture, sound, apps). Aura's options: hold Select
         // on this chip, or press the remote's ≡ (menu) key on Home.
         chipSettings = ChipButton(this, ChipButton.ICON_GEAR, "Paramètres").apply {
