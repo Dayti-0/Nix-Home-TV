@@ -14,7 +14,10 @@ android {
         // API 22 (Android 5.1) keeps the door open for older Android TV boxes;
         // the primary target (Fire TV Stick 4K, Fire OS 6) is API 25.
         minSdk = 22
-        targetSdk = 34
+        // 35 keeps self-updates silent on the next Android release, which requires the installed
+        // app to target at least 35 (PackageInstaller USER_ACTION_NOT_REQUIRED). 36 would first need
+        // Back reworked: Android 16 stops calling onBackPressed for apps targeting it.
+        targetSdk = 35
         versionCode = 114
         versionName = "1.0.14"
         // Fire TV Stick 4K is armeabi-v7a, but there is no native code, so the APK is ABI-neutral.
@@ -101,6 +104,6 @@ dependencies {
     // Intentionally no AndroidX / Leanback / Play Services: the launcher is built on framework
     // Views only to keep cold start, APK size and RAM as low as possible.
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.json:json:20260814")
+    testImplementation("org.robolectric:robolectric:4.18.1")
 }
