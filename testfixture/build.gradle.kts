@@ -17,6 +17,14 @@ android {
     }
     flavorDimensions += "fx"
     productFlavors {
+        // Faux NixTV (paquet tv.nextv.app) : rangées de l'accueil dont le programme change toutes les
+        // 3 minutes sans prévenir. Une vraie télé avec NixTV refuserait de l'installer (autre clé).
+        create("nixtv") {
+            dimension = "fx"
+            applicationId = "tv.nextv.app"
+            manifestPlaceholders["label"] = "NixTV (faux, émulateur)"
+            manifestPlaceholders["banner"] = "@null"
+        }
         create("longname") {
             dimension = "fx"
             applicationIdSuffix = ".longname"

@@ -113,7 +113,7 @@ object DefaultHomePolicy {
     const val COMPUTER_STEPS = "Depuis un ordinateur sur le même Wi-Fi, lancez\u00A0:\n" +
         "tools/aura-setup <tv-ip>:5555 --set-home\n" +
         "ou\u00A0: tools/tv-cleanup <tv-ip>:5555 --apply --replace-home\n" +
-        "(github.com/Dayti-0/glowhome-tv-launcher)"
+        "(github.com/Dayti-0/Nix-Home-TV)"
 
     class Prompt(val heading: String, val message: String, val goLabel: String?)
 

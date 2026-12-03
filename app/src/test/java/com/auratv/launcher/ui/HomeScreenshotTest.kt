@@ -81,6 +81,9 @@ class HomeScreenshotTest {
 
     private fun focused(a: MainActivity): View? = a.window.decorView.findFocus()
 
+    private fun views(v: View): List<View> =
+        listOf(v) + if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { views(v.getChildAt(it)) } else emptyList()
+
     /** Flèche de la télécommande : même recherche de focus que ViewRootImpl (rangées incluses). */
     private fun key(a: MainActivity, code: Int) {
         val dir = when (code) {
@@ -133,7 +136,13 @@ class HomeScreenshotTest {
 
         key(a, KeyEvent.KEYCODE_DPAD_DOWN)
         assertTrue("rangée des matchs", (focused(a) as TileCell).media?.isMatch == true)
+        // Match pas encore commencé : pas de barre d'avancement vide sous le grand titre.
+        assertEquals("Lille – Nantes", (focused(a) as TileCell).media?.title)
+        assertTrue(views(a.window.decorView).none { it is ProgressLine && it.isShown })
         capture(a, "accueil-direct")
+        key(a, KeyEvent.KEYCODE_DPAD_LEFT)
+        assertTrue("match en cours : la barre est là", views(a.window.decorView).any { it is ProgressLine && it.isShown })
+        key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
 
         key(a, KeyEvent.KEYCODE_DPAD_DOWN)
         assertEquals("film", (focused(a) as TileCell).media?.kind)
@@ -206,6 +215,55 @@ class HomeScreenshotTest {
         settle(900)
         assertEquals(before, (focused(a) as TileCell).media?.title)
         controller.pause().stop().destroy()
+    }
+
+    @Test fun downFromTheTopChipsComesBackToTheCardLeft() {
+        tvMode()
+        Robolectric.setupContentProvider(FakeNixProvider::class.java, NixTvContract.AUTHORITY)
+        installApp(NixTvContract.PACKAGE, "NixTV")
+        installApp("org.exemple.films", "Films Plus")
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(3000)
+        key(a, KeyEvent.KEYCODE_DPAD_RIGHT); key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
+        val left = focused(a) as TileCell
+        assertEquals("Sport Arena", left.media?.title)
+        key(a, KeyEvent.KEYCODE_DPAD_UP)
+        assertTrue("▲ depuis la première rangée : les boutons du haut", focused(a) is ChipButton)
+        key(a, KeyEvent.KEYCODE_DPAD_LEFT)
+        key(a, KeyEvent.KEYCODE_DPAD_DOWN)
+        assertTrue("▼ revient sur la carte quittée, pas sur la première", left === focused(a))
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun rowsArrivingLateNeverMoveTheSelectionUnderTheUser() {
+        tvMode()
+        val nix = com.auratv.launcher.nixtv.MutableNixProvider
+        val gate = java.util.concurrent.CountDownLatch(1)
+        nix.gate = gate
+        nix.channels = listOf(nix.channel("Horizon", "Le journal", 0L, 0L))
+        try {
+            Robolectric.setupContentProvider(com.auratv.launcher.nixtv.MutableNixProvider::class.java, NixTvContract.AUTHORITY)
+            installApp(NixTvContract.PACKAGE, "NixTV")
+            installApp("org.exemple.films", "Films Plus")
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+            val a = controller.get()
+            settle(1200)
+            // NixTV lent à répondre : les applis sont là, et on commence déjà à se déplacer.
+            assertTrue((focused(a) as TileCell).media == null)
+            key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
+            val mine = focused(a)
+            gate.countDown()
+            settle(1500)
+            fun cards(v: View): List<TileCell> = when (v) {
+                is TileCell -> listOf(v)
+                is android.view.ViewGroup -> (0 until v.childCount).flatMap { cards(v.getChildAt(it)) }
+                else -> emptyList()
+            }
+            assertTrue("la rangée des chaînes est arrivée", cards(a.window.decorView).any { it.media?.title == "Horizon" && it.isShown })
+            assertTrue("la sélection reste où l'utilisateur l'a mise", mine === focused(a))
+            controller.pause().stop().destroy()
+        } finally { nix.gate = null; nix.channels = emptyList() }
     }
 
     @Test fun focusGlowFadesOutBeforeItsEdges() {

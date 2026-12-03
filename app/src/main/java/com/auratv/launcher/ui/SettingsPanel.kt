@@ -542,20 +542,16 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     }
 
     private fun nixPage() = Page("NixTV") {
-        val installed = com.auratv.launcher.nixtv.NixTvLauncher.isInstalled(ctx)
         listOf(
-            Info("NixTV", when {
-                !installed -> "Non installé"
-                activity.nixConnected() -> "Connecté"
-                else -> "Installé, sans rangées (version trop ancienne\u00A0?)"
-            }),
+            Info("NixTV", activity.nixStatus()),
             Toggle("Rangées NixTV", "Chaînes favorites, Reprendre et matchs en direct en haut de l’accueil",
                 { p.nixRows }, { p.nixRows = it; activity.applyAppearance() }),
             Toggle("Grand fond flouté", "L’image de l’élément sélectionné, floutée, derrière l’accueil",
                 { p.heroBackdrop }, { p.heroBackdrop = it; activity.applyAppearance() }),
             Toggle("Aperçu vidéo des chaînes", "Sur une chaîne favorite sélectionnée 1,5 s, sans le son",
                 { p.nixPreview }, { p.nixPreview = it; if (!it) activity.stopPreview() }),
-            Action("Météo", "Ville affichée à côté de la date (Open-Meteo, sans compte)",
+            Action("Météo", p.weatherPlace.takeIf { p.weatherCity.isNotEmpty() && it.isNotEmpty() && p.weatherResolvedCity == p.weatherCity }
+                ?.let { "Lieu trouvé\u00A0: $it" } ?: "Ville affichée à côté de la date (Open-Meteo, sans compte)",
                 value = p.weatherCity.ifEmpty { "Désactivée" }) {
                 activity.openOverlay(TextInputOverlay(activity, "Ville pour la météo",
                     "Exemple\u00A0: Lyon. Laissez vide pour masquer la météo.", p.weatherCity) { city ->
@@ -579,7 +575,10 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             { p.keepTvLight }, { p.keepTvLight = it })
         items += Toggle("Mises à jour automatiques", "Au démarrage de la télé, installe la dernière version publiée",
             { p.autoUpdate }, { p.autoUpdate = it; if (it) activity.checkForUpdate() })
-        items += Action("Rechercher une mise à jour", "Version installée\u00A0: ${BuildConfig.VERSION_NAME}") { activity.checkForUpdate(manual = true) }
+        items += Action("Rechercher une mise à jour", "Version installée\u00A0: ${BuildConfig.VERSION_NAME}" +
+            p.updateCheckedAt.takeIf { it > 0L }?.let { " · dernière recherche ${com.auratv.launcher.util.frenchWhen(it)}" }.orEmpty()) {
+            activity.checkForUpdate(manual = true)
+        }
         items += Section("Sauvegarde")
         items += Action("Sauvegarder les réglages", "Choisir où enregistrer vos réglages") { push(backupPage(true)) }
         items += Action("Restaurer une sauvegarde", "Choisir un fichier de réglages") { push(backupPage(false)) }

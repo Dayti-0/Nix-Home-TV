@@ -32,6 +32,7 @@ import com.auratv.launcher.wallpaper.WallpaperView
 class AuraDreamService : DreamService() {
 
     private lateinit var wall: WallpaperView
+    private lateinit var clock: TextClock
     private lateinit var title: TextView
     private lateinit var credit: TextView
     private lateinit var date: TextView
@@ -40,6 +41,11 @@ class AuraDreamService : DreamService() {
     private var index = 0
     private var token = 0
     private val next = Runnable { showNext(animate = true) }
+    /** L'heure et la date se tiennent à jour seules (certaines télés cessent d'envoyer le tic de minute). */
+    private val ticker = com.auratv.launcher.ui.MinuteTicker {
+        clock.format12Hour = clock.format12Hour // relit l'heure
+        date.text = com.auratv.launcher.util.frenchDate("EEEE  d MMMM")
+    }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -61,7 +67,7 @@ class AuraDreamService : DreamService() {
                 intArrayOf(Color.argb(190, 0, 0, 0), Color.argb(60, 0, 0, 0), Color.TRANSPARENT))
         }
         val is24 = when (prefs.clockFormat) { 1 -> false; 2 -> true; else -> DateFormat.is24HourFormat(this) }
-        val clock = TextClock(this).apply {
+        clock = TextClock(this).apply {
             sizeDp(64f); typeface = Style.LIGHT; includeFontPadding = false; setTextColor(Color.WHITE)
             val f = if (is24) "HH:mm" else "h:mm"
             format12Hour = f; format24Hour = f
@@ -109,6 +115,7 @@ class AuraDreamService : DreamService() {
         val prefs = (application as AuraApp).prefs
         load()
         wall.onShown()
+        ticker.start()
         showNext(animate = false)
         // Top up the cache in the background; new photos join the rotation on the next change.
         ScreensaverPhotos.refreshIfStale(this, prefs) { if (isDreaming()) load() }
@@ -129,7 +136,6 @@ class AuraDreamService : DreamService() {
 
     private fun showNext(animate: Boolean) {
         Bg.main.removeCallbacks(next)
-        date.text = com.auratv.launcher.util.frenchDate("EEEE  d MMMM") // a new day while dreaming
         val item = items.getOrNull(index) ?: return
         index = (index + 1) % items.size.coerceAtLeast(1)
         val t = ++token
@@ -150,6 +156,7 @@ class AuraDreamService : DreamService() {
 
     override fun onDreamingStopped() {
         Bg.main.removeCallbacks(next)
+        ticker.stop()
         token++
         if (::wall.isInitialized) { wall.onHidden(); wall.releaseImages() }
         super.onDreamingStopped()
@@ -157,6 +164,7 @@ class AuraDreamService : DreamService() {
 
     override fun onDetachedFromWindow() {
         Bg.main.removeCallbacks(next)
+        ticker.stop()
         super.onDetachedFromWindow()
     }
 

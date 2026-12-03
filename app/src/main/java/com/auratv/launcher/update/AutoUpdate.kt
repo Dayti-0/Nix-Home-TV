@@ -30,7 +30,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object AutoUpdate {
     private const val TAG = "NixUpdate"
-    private const val LATEST = "https://api.github.com/repos/Dayti-0/glowhome-tv-launcher/releases/latest"
+    // Repository renamed from glowhome-tv-launcher on 2026-12-03: versions up to 1.0.15 still reach
+    // it through GitHub's redirect for renamed repositories; this one asks the new name directly.
+    private const val LATEST = "https://api.github.com/repos/Dayti-0/Nix-Home-TV/releases/latest"
     private const val EVERY_MS = 6 * 60 * 60_000L
     private const val MAX_APK = 40L * 1024 * 1024
     private const val EXTRA_VERSION = "version"
@@ -63,6 +65,20 @@ object AutoUpdate {
         }
         return 0
     }
+
+    /**
+     * Premier démarrage d'une version plus récente que la dernière lancée sur cette télé : le message
+     * qui l'annonce (une seule fois), sinon null. Une première installation ne dit rien.
+     */
+    fun updateNotice(p: Prefs, current: String = BuildConfig.VERSION_NAME): String? {
+        val before = p.sp.getString(KEY_LAST_VERSION, "").orEmpty()
+        if (before == current) return null
+        p.sp.edit().putString(KEY_LAST_VERSION, current).apply()
+        return if (before.isNotEmpty() && compare(current, before) > 0) "NixTV Home a été mis à jour\u00A0: version $current" else null
+    }
+
+    /** Dernière version lancée sur cette télé (propre à la télé, hors sauvegardes). */
+    const val KEY_LAST_VERSION = "last_version_started"
 
     /** Empreinte d'un fichier .sha256 (« hex  nom »), ou null. */
     fun parseSha256(text: String): String? =

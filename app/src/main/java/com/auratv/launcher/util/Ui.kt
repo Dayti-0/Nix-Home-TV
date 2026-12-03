@@ -28,6 +28,26 @@ val Float.dp: Float get() = this * Dp.density
 fun frenchDate(pattern: String, now: Long = System.currentTimeMillis()): String =
     java.text.SimpleDateFormat(pattern, java.util.Locale.FRANCE).format(java.util.Date(now))
 
+/** Calendar days from [now] to [ms] in the TV's time zone: 0 = today, 1 = tomorrow, -1 = yesterday. */
+fun calendarDaysBetween(now: Long, ms: Long): Int {
+    fun noon(t: Long) = java.util.Calendar.getInstance().apply {
+        timeInMillis = t
+        set(java.util.Calendar.HOUR_OF_DAY, 12); set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    return Math.round((noon(ms) - noon(now)) / 86_400_000.0).toInt()
+}
+
+/** "aujourd'hui à 08:12", "hier à 08:12" or "le 28 nov. à 08:12". */
+fun frenchWhen(ms: Long, now: Long = System.currentTimeMillis()): String {
+    val time = frenchDate("HH:mm", ms)
+    return when (calendarDaysBetween(now, ms)) {
+        0 -> "aujourd’hui à $time"
+        -1 -> "hier à $time"
+        else -> "le ${frenchDate("d MMM", ms)} à $time"
+    }
+}
+
 /** TV text is laid out in dp (not sp) so a large system font scale can't break the 10-foot layout. */
 fun TextView.sizeDp(v: Float) = setTextSize(TypedValue.COMPLEX_UNIT_DIP, v)
 
@@ -46,6 +66,12 @@ object Bg {
 
     /** Network (weather, updates): a slow connection never holds up tiles or wallpapers. */
     val net: ExecutorService = Executors.newSingleThreadExecutor(factory("aura-net"))
+
+    /**
+     * NixTV's rows: read beside the app scan and the tiles, not after them, so the channels are the
+     * first thing on screen even while NixTV (or the tile cache) is still starting up.
+     */
+    val nix: ExecutorService = Executors.newSingleThreadExecutor(factory("aura-nixtv"))
 
     private fun factory(name: String) = ThreadFactory { r ->
         Thread({

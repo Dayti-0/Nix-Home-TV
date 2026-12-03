@@ -9,7 +9,10 @@
 Attention : depuis la 1.0.8, les télés installent d’elles-mêmes la dernière version publiée (au
 démarrage, puis toutes les 6 h ; GitHub `releases/latest`, donc jamais une version préliminaire).
 Ne publier qu’une version testée. Les noms `NixTVHome-X.Y.Z.apk` et `.sha256` sont attendus tels
-quels par la mise à jour automatique.
+quels par la mise à jour automatique. Chaque version contient aussi `NixTVHome.apk` (même fichier,
+nom fixe) pour le lien permanent
+`https://github.com/Dayti-0/Nix-Home-TV/releases/latest/download/NixTVHome.apk` (appli
+Downloader).
 
 ## Clé de signature (à faire une fois)
 
@@ -25,7 +28,7 @@ keytool -genkeypair -v -keystore nixtv-home.jks -alias nixtv -keyalg RSA -keysiz
 base64 -w0 nixtv-home.jks > nixtv-home.jks.b64     # macOS : base64 -i nixtv-home.jks
 ```
 
-Puis, sur GitHub : dépôt `glowhome-tv-launcher` → **Settings › Secrets and variables › Actions
+Puis, sur GitHub : dépôt `Nix-Home-TV` (anciennement `glowhome-tv-launcher`) → **Settings › Secrets and variables › Actions
 › New repository secret**, et ajouter :
 
 | Nom | Valeur |

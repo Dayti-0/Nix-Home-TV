@@ -1,12 +1,61 @@
 # Changelog
 
-## 1.0.12 — Nom du Wi-Fi : la question ne se perd plus (2026-12-03)
+## 1.0.17 — Nom du Wi-Fi : la question ne se perd plus (2026-12-03)
+
+Code de version 117. Contrat NixTV inchangé (version 2.1).
+
+- La proposition d’afficher le nom du Wi-Fi revient tant qu’on n’y a pas répondu : fermée par Accueil ou Retour, elle ne revenait jamais et la puce restait sur « Wi-Fi ». Elle est reposée une fois à tous, même si elle avait déjà été vue sans réponse.
+- Tant que le nom est caché, OK sur la puce « Wi-Fi » repropose l’explication, avec un accès aux réglages Wi-Fi.
+- Vérifié sur Android TV 14 en Wi-Fi seul (émulateur) : explication, demande d’Android, puis le nom du réseau sur la puce.
+
+## 1.0.16 — Nouveau nom du dépôt (2026-12-03)
+
+Code de version 116. Contrat NixTV inchangé (version 2.1).
+
+- Le dépôt GitHub s’appelle désormais **Nix-Home-TV**. La mise à jour automatique interroge directement ce nouveau nom ; les versions précédentes y arrivent par la redirection que GitHub garde pour l’ancien nom.
+- L’aide « depuis un ordinateur » affichée sur la télé donne la nouvelle adresse.
+- Lien Downloader : `https://github.com/Dayti-0/Nix-Home-TV/releases/latest/download/NixTVHome.apk` (l’ancien lien mène au même fichier).
+
+## 1.0.15 — Prête pour les prochains Android (2026-12-03)
+
+Code de version 115. Contrat NixTV inchangé (version 2.1).
+
+- **Mises à jour silencieuses aussi sur les prochaines versions d’Android** : NixTV Home cible désormais Android 15 (API 35). La version d’Android qui suivra Android 16 n’installera sans confirmation que les applis qui ciblent au moins cette version. Rien ne change à l’écran : l’accueil s’affiche à l’identique avec Android 15, et tous les tests passent aussi sur Android 15.
+- Vérifié sur un système Android TV 14 (émulateur) avec un faux NixTV : rangées affichées, programme suivant affiché tout seul à la fin du programme en cours, ouverture d’une chaîne dans NixTV, retour sur la même carte, paramètres parcourus à la télécommande.
+- Développement : faux NixTV pour l’émulateur (`./gradlew :testfixture:assembleNixtvDebug`), Robolectric 4.18.1.
+
+## 1.0.14 — Entretien (2026-12-03)
+
+Code de version 114. Contrat NixTV inchangé (version 2.1).
+
+- Vérifié sur un système Android TV 14 (émulateur) : la 1.0.12 publiée s’installe et s’affiche, la 1.0.13 s’installe par-dessus et annonce la mise à jour.
+- Un ancien fond vidéo (restauré d’une sauvegarde GlowHome) qui ne se lit plus laisse place au fond uni, au lieu d’une image qu’aucun réglage ne permet de choisir.
+- Le Wi-Fi est déclaré facultatif : rien n’exige une télé en Wi-Fi (Ethernet seul suffit).
+- Entretien : avertissements de lint corrigés ou expliqués, Gradle 8.14.8, outils de l’ordinateur (`tools/`) vérifiés par la CI, documentation des tests d’interface à jour.
+
+## 1.0.13 — Sélection stable, économiseur en français (2026-12-02)
+
+Code de version 113. Contrat NixTV inchangé (version 2.1).
+
+- **La sélection ne saute plus au démarrage** : quand les applis s’affichent avant les chaînes (télé lente, NixTV qui démarre), l’arrivée des chaînes ne déplace plus la sélection si vous avez déjà commencé à naviguer.
+- Un match pas encore commencé n’affiche plus de barre d’avancement vide sous le grand titre (comme sur sa carte).
+- **Économiseur d’écran en français** : les titres et légendes des photos du jour de Bing sont en français.
+- **Météo** : Paramètres → NixTV → Météo indique le lieu trouvé (« Valence, Auvergne-Rhône-Alpes, France »), pour repérer une ville homonyme.
+- Contrat NixTV (docs) : le lanceur relit NixTV lui-même à la fin d’un programme affiché.
+
+## 1.0.12 — Rangées toujours à jour, lien Downloader (2026-12-02)
 
 Code de version 112. Contrat NixTV inchangé (version 2.1).
 
-- La proposition d’afficher le nom du Wi-Fi revient tant qu’on n’y a pas répondu : fermée par Accueil ou Retour, elle ne revenait jamais et la puce restait sur « Wi-Fi ». Elle est reposée une fois à tous, même si elle avait été vue en 1.0.10 ou 1.0.11.
-- Tant que le nom est caché, OK sur la puce « Wi-Fi » repropose l’explication, avec un accès aux réglages Wi-Fi.
-- Vérifié sur Android TV 14 en Wi-Fi seul (émulateur) : explication, demande d’Android, puis le nom du réseau sur la puce.
+- **Lien permanent pour l’appli Downloader** : `https://github.com/Dayti-0/glowhome-tv-launcher/releases/latest/download/NixTVHome.apk` donne toujours la dernière version (chaque version publiée contient désormais aussi `NixTVHome.apk`).
+- **Rangées NixTV à jour** : au retour sur l’accueil, une rangée vidée entre-temps (dernier favori retiré, NixTV désinstallé) disparaît au lieu de rester affichée. À la fin d’un programme ou d’un match affiché, NixTV est relu : la chaîne montre le programme suivant même si NixTV, gelé en arrière-plan, n’a pas prévenu. Au démarrage, les chaînes arrivent plus tôt (lues à côté des vignettes d’applis, plus après elles).
+- **Météo** : elle se renouvelle même quand l’accueil reste affiché des heures (elle disparaissait au bout de 3 h) ; une ville inconnue est signalée.
+- **Matchs** : plus de pastille vide sans horaire ; un match de demain affiche « DEMAIN 21:00 », un match fini « TERMINÉ ».
+- ▼ depuis les boutons du haut revient sur la carte qu’on avait quittée (et non plus sur la première de la rangée).
+- Après une mise à jour automatique, l’accueil l’annonce une fois : « NixTV Home a été mis à jour : version X ».
+- Paramètres → Système indique quand la dernière recherche de mise à jour a eu lieu ; Paramètres → NixTV distingue « rien à afficher » d’un NixTV trop ancien.
+- Économiseur d’écran : l’heure se tient à jour seule, comme sur l’accueil.
+- Divers : un nom d’appli comme « Cambridge » n’est plus raccourci ; hors ligne, les images NixTV déjà vues restent affichées et le cache se nettoie seul ; restaurer une sauvegarde garde ce qui est propre à la télé (questions déjà posées, profil de la télé) ; sous pression mémoire, les images NixTV sont libérées.
 
 ## 1.0.11 — Typographie (2026-12-02)
 

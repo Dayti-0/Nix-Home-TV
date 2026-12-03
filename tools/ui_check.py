@@ -2,6 +2,10 @@
 """
 Aura TV remote-navigation and layout regression checks.
 
+OUT OF DATE: written for GlowHome's English UI ("Appearance", "Wallpapers"…). NixTV Home is in
+French and its Home has NixTV rows, so many checks no longer match; the Robolectric screenshot tests
+(app/src/test/.../HomeScreenshotTest.kt, images in docs/ecrans) are the current UI checks.
+
 EMULATOR ONLY: the serial must look like ``emulator-NNNN``; anything else (such as a TV at
 ``192.0.2.10:5555``) is refused before a single adb command runs.
 

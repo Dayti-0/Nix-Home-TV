@@ -69,7 +69,8 @@ class AuraApp : Application() {
     }
 
     private fun currentProcessName(): String = try {
-        java.io.File("/proc/self/cmdline").readText().trim { it <= ' ' }
+        // Arguments separated (and ended) by NUL bytes: the process name is the first one.
+        java.io.File("/proc/self/cmdline").readText().substringBefore('\u0000').trim()
     } catch (e: Exception) { packageName }
 
     override fun onTrimMemory(level: Int) {

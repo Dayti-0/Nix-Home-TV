@@ -7,6 +7,8 @@ import android.view.KeyEvent
 internal object AppsKey {
     private const val TCL_APPS = 4082
 
+    // KEYCODE_ALL_APPS (API 28) is a compile-time constant: older TVs simply never send it.
+    @android.annotation.SuppressLint("InlinedApi")
     fun matches(code: Int): Boolean = code == KeyEvent.KEYCODE_ALL_APPS ||
         (code == TCL_APPS && Build.MODEL == "UnionTV" && Build.MANUFACTURER.equals("TCL", true))
 }

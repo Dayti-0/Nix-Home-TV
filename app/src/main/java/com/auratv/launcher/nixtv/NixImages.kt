@@ -32,7 +32,8 @@ class NixImages(private val ctx: Context) {
     private val worker = Executors.newSingleThreadExecutor { r ->
         Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "nixtv-images")
     }
-    private val diskDir by lazy { File(ctx.cacheDir, "nixtv-images").apply { mkdirs() } }
+    /** Créé au premier téléchargement ; les images périmées sont alors supprimées (une fois par démarrage). */
+    private val diskDir by lazy { File(ctx.cacheDir, "nixtv-images").apply { mkdirs(); worker.execute { prune(this) } } }
 
     /** Image prête tout de suite (cache), sinon null et [cb] sera appelé sur le fil principal. */
     fun get(uri: String, w: Int, h: Int, opaque: Boolean, cb: (Bitmap?) -> Unit): Bitmap? {
@@ -69,17 +70,22 @@ class NixImages(private val ctx: Context) {
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
 
+    /** Image https : du disque si elle a moins de 7 jours, sinon téléchargée ; hors ligne, l'ancienne copie. */
     private fun download(url: String): ByteArray? {
         val f = File(diskDir, sha1(url))
-        if (f.exists() && System.currentTimeMillis() - f.lastModified() < 7 * 24 * 3600_000L) return f.readBytes()
+        if (f.exists() && System.currentTimeMillis() - f.lastModified() in 0 until REFRESH_MS) return f.readBytes()
+        val fresh = try { fetch(url) } catch (_: Exception) { null }
+        if (fresh != null) { try { f.writeBytes(fresh) } catch (_: Exception) {}; return fresh }
+        return if (f.exists()) f.readBytes() else null
+    }
+
+    private fun fetch(url: String): ByteArray? {
         val c = URL(url).openConnection() as HttpURLConnection
         return try {
             c.connectTimeout = 6_000; c.readTimeout = 8_000
             c.instanceFollowRedirects = true
             if (c.responseCode != 200) return null
-            val data = c.inputStream.use(::readCapped) ?: return null
-            try { f.writeBytes(data) } catch (_: Exception) {}
-            data
+            c.inputStream.use(::readCapped)
         } finally { c.disconnect() }
     }
 
@@ -95,7 +101,23 @@ class NixImages(private val ctx: Context) {
         }
     }
 
+    /** Images inutilisées depuis 30 jours supprimées, puis les plus anciennes au-delà de [DISK_BYTES]. */
+    private fun prune(dir: File) {
+        val files = dir.listFiles() ?: return
+        val now = System.currentTimeMillis()
+        val (old, kept) = files.partition { now - it.lastModified() !in 0 until KEEP_MS }
+        old.forEach { it.delete() }
+        val over = com.auratv.launcher.apps.TileFiles.overBudget(
+            kept.map { com.auratv.launcher.apps.TileFiles.Info(it.name, it.length(), it.lastModified()) }, DISK_BYTES).toHashSet()
+        kept.forEach { if (it.name in over) it.delete() }
+    }
+
     companion object {
+        /** Images https : retéléchargées après 7 jours, effacées après 30 ; 32 Mo au plus sur le disque. */
+        private const val REFRESH_MS = 7 * 24 * 3600_000L
+        private const val KEEP_MS = 30 * 24 * 3600_000L
+        private const val DISK_BYTES = 32L * 1024 * 1024
+
         /** Plus grande puissance de 2 qui garde l'image au moins aussi grande que la carte. */
         fun sampleSize(srcW: Int, srcH: Int, w: Int, h: Int): Int {
             var s = 1

@@ -97,6 +97,8 @@ class MainActivity : Activity() {
     /** Backdrop and channel preview behind the title. */
     private var hero: NixHero? = null
     private var homeVisible = false
+    /** A remote key was pressed since Home came on screen: late rows must not move the selection then. */
+    private var keyedSinceStart = false
     /** Accueil au premier plan (entre onResume et onPause) : les animations n'ont de sens qu'alors. */
     private var homeResumed = false
     private var recentsToken = 0
@@ -189,6 +191,8 @@ class MainActivity : Activity() {
         if (intent.action == Intent.ACTION_ALL_APPS) handleAppsKey(true)
         // First start: offer to make NixTV Home the Home app, once Home has drawn and settled.
         homePrompt.scheduleFirstStart()
+        // Une mise à jour automatique vient de redémarrer l'accueil : on le dit, une fois.
+        AutoUpdate.updateNotice(prefs)?.let { msg -> window.decorView.postDelayed({ if (!isDestroyed) toast(msg) }, 1_200) }
     }
 
     // =====================================================================
@@ -220,10 +224,10 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Bg.main.removeCallbacks(keepLight) // back on Home within a few seconds: leave everything as it was
-        clockTicker.start()
+        clockTicker.start() // l'heure, puis la météo si elle date
         homeVisible = true
+        keyedSinceStart = false
         nixSource.start(nixListener)
-        refreshWeather()
         wallpaper.onStart()
         noteUserActivity() // motion runs again for a while whenever Home comes back
         refreshRecents()
@@ -284,6 +288,9 @@ class MainActivity : Activity() {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             if (::wallpaper.isInitialized) wallpaper.releaseMemory()
             thumbs.evictAll()
+            // Logos, affiches et fonds flous : retrouvés sur le disque ou chez NixTV au retour.
+            nixImages.trimMemory()
+            BlurCache.clear()
         }
     }
 
@@ -357,6 +364,7 @@ class MainActivity : Activity() {
         }
 
         override fun onVideoError(message: String) {
+            applyAppearance() // the plain background replaces the video
             toast("Fond vidéo indisponible\u00A0: $message")
         }
     }
@@ -456,7 +464,7 @@ class MainActivity : Activity() {
                 c.setOnKeyListener { _, code, e ->
                     if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                     when (code) {
-                        KeyEvent.KEYCODE_DPAD_DOWN -> { focusTop(keepIndex = true); true }
+                        KeyEvent.KEYCODE_DPAD_DOWN -> { returnFromChips(); true }
                         KeyEvent.KEYCODE_DPAD_UP -> true
                         KeyEvent.KEYCODE_DPAD_LEFT -> { neighbour(i, -1)?.requestFocus(); true }
                         KeyEvent.KEYCODE_DPAD_RIGHT -> { neighbour(i, 1)?.requestFocus(); true }
@@ -617,7 +625,8 @@ class MainActivity : Activity() {
         }
         heroDesc.text = desc
         heroDesc.visibility = if (desc.isEmpty()) View.GONE else View.VISIBLE
-        val p = item?.progress(now)
+        // Pas de barre vide (match ou programme pas encore commencé), comme sur les cartes.
+        val p = item?.progress(now)?.takeIf { it > 0f }
         heroProgress.visibility = if (p != null) View.VISIBLE else View.GONE
         if (p != null) heroProgress.progress = p
     }
@@ -651,10 +660,11 @@ class MainActivity : Activity() {
         if (focusedKey != null && focusedKey.startsWith("nix:")) {
             val again = visibleRows().flatMap { r -> (0 until r.cellCount).mapNotNull { r.cellAt(it) } }.firstOrNull { cellKey(it) == focusedKey }
             if (again != null) { if (!again.isFocused) again.requestFocus(); updateHero(again) } else focusTop()
-        } else if (!hadNix && hasNix && (currentFocus == null || rowOf(currentFocus) === favRow) &&
+        } else if (!hadNix && hasNix && !keyedSinceStart && (currentFocus == null || rowOf(currentFocus) === favRow) &&
             prefs.lastLaunchedKey.let { it.isEmpty() || it.startsWith("nix:") }) {
-            // Premier affichage des rangées : la chaîne qu'on regardait, sinon la première.
-            column.post { focusHome() }
+            // Premier affichage des rangées : la chaîne qu'on regardait, sinon la première… sauf si
+            // l'utilisateur a déjà commencé à se déplacer (NixTV lent à répondre au démarrage).
+            column.post { if (!keyedSinceStart) focusHome() }
         } else (currentFocus as? TileCell)?.let { rowOf(it)?.let { r -> ensureRowVisible(r) } }
     }
 
@@ -682,7 +692,13 @@ class MainActivity : Activity() {
         return c
     }
 
-    fun nixConnected() = !nix.isEmpty
+    /** Ce que la page Paramètres → NixTV dit de NixTV. */
+    fun nixStatus(): String = when {
+        !com.auratv.launcher.nixtv.NixTvLauncher.isInstalled(this) -> "Non installé"
+        !nix.isEmpty -> "Connecté"
+        nix.connected -> "Connecté · rien à afficher (ni favori, ni lecture en cours)"
+        else -> "Installé, sans rangées (version trop ancienne\u00A0?)"
+    }
 
     private fun openNix(item: com.auratv.launcher.nixtv.NixItem) {
         stopPreview() // avant d'ouvrir NixTV : la connexion doit être libre
@@ -720,11 +736,14 @@ class MainActivity : Activity() {
         // Re-setting a TextClock's format makes it re-read the time.
         for (c in listOf(clock, ampm)) c.format12Hour = c.format12Hour
         date.text = com.auratv.launcher.util.frenchDate("EEEE  d MMMM", com.auratv.launcher.nixtv.NixClock.now())
-        // Avancement des programmes : recalculé à l'heure qu'il est, sans relire NixTV.
+        // Avancement des programmes : recalculé à l'heure qu'il est, sans relire NixTV…
         if (::channelsRow.isInitialized) {
             for (r in listOf(channelsRow, liveRow)) for (i in 0 until r.cellCount) r.cellAt(i)?.tile?.invalidate()
             refreshHeroDetails()
-            updateWeather()
+            // …sauf quand un programme affiché se termine : le suivant vient de NixTV.
+            nixSource.reloadIfEnded(com.auratv.launcher.nixtv.NixClock.now())
+            // Accueil resté affiché des heures : la météo se renouvelle quand même.
+            refreshWeather()
         }
     }
 
@@ -734,10 +753,15 @@ class MainActivity : Activity() {
         weatherText.visibility = if (w.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    /** Ville changée dans les paramètres : nouvelle météo tout de suite. */
+    /** Météo si elle date ; [force] : ville changée dans les paramètres, nouvelle météo tout de suite. */
     fun refreshWeather(force: Boolean = false) {
         updateWeather()
-        com.auratv.launcher.weather.Weather.refreshIfStale(this, prefs, force) { if (!isDestroyed) updateWeather() }
+        com.auratv.launcher.weather.Weather.refreshIfStale(this, prefs, force,
+            notFound = { if (force && !isDestroyed) toast("Ville introuvable\u00A0: «\u00A0${prefs.weatherCity}\u00A0»") }) {
+            if (isDestroyed) return@refreshIfStale
+            updateWeather()
+            if (force) (topOverlay as? SettingsPanel)?.reload() // « Lieu trouvé » dans la page NixTV
+        }
     }
 
     /** Applies theme, sizes, clock, layout. Cheap enough to call on every settings change (live preview). */
@@ -927,12 +951,20 @@ class MainActivity : Activity() {
         favRow -> favHeader; recentsRow -> recentsHeader; else -> appsHeader
     }
 
+    /** The card ▲ left for the chips at the top: ▼ from a chip comes back to it. */
+    private var chipReturn: View? = null
+
+    private fun returnFromChips() {
+        val back = chipReturn?.takeIf { it.isAttachedToWindow && it.isShown && rowOf(it) != null }
+        if (back != null) back.requestFocus() else focusTop(keepIndex = true)
+    }
+
     /** UP/DOWN between rows: nearest tile by horizontal position; UP from the top row → settings. */
     private fun rowExit(row: HomeRow, dir: Int, idx: Int): View? {
         val rows = visibleRows()
         val i = rows.indexOf(row)
         val target = when (dir) {
-            View.FOCUS_UP -> if (i <= 0) return nearestChip(row.cellCenterX(idx)) else rows[i - 1]
+            View.FOCUS_UP -> if (i <= 0) { chipReturn = row.cellAt(idx); return nearestChip(row.cellCenterX(idx)) } else rows[i - 1]
             View.FOCUS_DOWN -> rows.getOrNull(i + 1) ?: return row.cellAt(idx)
             else -> return null
         }
@@ -1241,6 +1273,7 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) keyedSinceStart = true
         if (event.action == KeyEvent.ACTION_UP && event.keyCode == consumedAppsKey && consumedAppsKey != KeyEvent.KEYCODE_UNKNOWN) {
             consumedAppsKey = KeyEvent.KEYCODE_UNKNOWN
             return true

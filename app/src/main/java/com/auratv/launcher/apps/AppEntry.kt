@@ -25,7 +25,8 @@ data class AppEntry(
             if (pkg == "com.tcl.sourcemananger") "Entrées TV" else shortName(label)
 
         private val NOISE_PREFIX = Regex("^(ATV|Android TV)\\s+", RegexOption.IGNORE_CASE)
-        private val NOISE_SUFFIX = Regex("\\s*(\\(Android TV\\)|[-–:]\\s*Android TV|(for|pour) Android TV|Bridge)$", RegexOption.IGNORE_CASE)
+        // Mots entiers seulement : « Cambridge » garde son nom.
+        private val NOISE_SUFFIX = Regex("\\s*(\\(Android TV\\)|[-–:]\\s*Android TV|\\b(for|pour) Android TV|\\bBridge)$", RegexOption.IGNORE_CASE)
 
         /** Nom court pour le grand titre : « ATV SmartTube Bridge » → « SmartTube ». */
         fun shortName(label: String): String {

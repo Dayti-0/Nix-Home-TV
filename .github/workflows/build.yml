@@ -26,8 +26,7 @@ jobs:
       - name: Check the tools
         run: |
           python3 -m py_compile tools/aura-setup tools/tv-cleanup tools/*.py
-          python3 tools/aura-setup --help > /dev/null
-          python3 tools/tv-cleanup --help > /dev/null
+          for t in tools/aura-setup tools/tv-cleanup tools/*.py; do python3 "$t" --help > /dev/null; done
       - uses: actions/upload-artifact@v4
         with:
           name: nixtv-home-debug-apk

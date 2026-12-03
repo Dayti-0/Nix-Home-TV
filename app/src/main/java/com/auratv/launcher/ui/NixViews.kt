@@ -222,16 +222,19 @@ class NixCardArt(private val view: TileView, val item: NixItem) {
             r.set(w - b.width * s - w * 0.06f, h * 0.10f, w - w * 0.06f, h * 0.10f + b.height * s)
             c.drawBitmap(b, null, r, bmp)
         }
-        // Pastille : EN DIRECT (rouge) ou heure de début.
+        // Pastille : EN DIRECT (rouge), TERMINÉ, ou l'heure de début (aucune sans horaire).
         val live = item.isLive(now)
-        val label = if (live) "EN DIRECT" else hhmm(item.startMs)
+        val label = matchBadge(item, now)
         text.typeface = Style.MEDIUM; text.textSize = h * 0.11f; text.textAlign = Paint.Align.LEFT
-        val pw = text.measureText(label) + h * 0.14f
-        r.set(w * 0.06f, h * 0.10f, w * 0.06f + pw, h * 0.10f + h * 0.17f)
-        fill.color = if (live) Color.rgb(229, 57, 53) else Color.argb(120, 0, 0, 0)
-        c.drawRoundRect(r, r.height() / 2, r.height() / 2, fill)
+        if (label.isNotEmpty()) {
+            val pw = text.measureText(label) + h * 0.14f
+            r.set(w * 0.06f, h * 0.10f, w * 0.06f + pw, h * 0.10f + h * 0.17f)
+            fill.color = if (live) Color.rgb(229, 57, 53) else Color.argb(120, 0, 0, 0)
+            c.drawRoundRect(r, r.height() / 2, r.height() / 2, fill)
+            text.color = Color.WHITE
+            c.drawText(label, r.left + h * 0.07f, r.centerY() - (text.descent() + text.ascent()) / 2, text)
+        }
         text.color = Color.WHITE
-        c.drawText(label, r.left + h * 0.07f, r.centerY() - (text.descent() + text.ascent()) / 2, text)
         // Compétition puis équipes, en bas à gauche.
         text.typeface = Style.MEDIUM; text.textSize = h * 0.15f
         val t = TextUtils.ellipsize(item.title, text, w * 0.88f, TextUtils.TruncateAt.END)
@@ -268,6 +271,34 @@ class NixCardArt(private val view: TileView, val item: NixItem) {
             return "%02d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
         }
 
+        private fun daysFrom(now: Long, ms: Long) = com.auratv.launcher.util.calendarDaysBetween(now, ms)
+
+        /** Début d'un match à venir : « 21:00 », « demain 21:00 » ou « sam. 6 déc. 21:00 » ; "" sans horaire. */
+        private fun startsAt(ms: Long, now: Long): String = when {
+            ms <= 0 -> ""
+            daysFrom(now, ms) == 0 -> hhmm(ms)
+            daysFrom(now, ms) == 1 -> "demain ${hhmm(ms)}"
+            else -> "${com.auratv.launcher.util.frenchDate("EEE d MMM", ms)} ${hhmm(ms)}"
+        }
+
+        /** Début d'un match pour la ligne d'infos : « À 21:00 », « Demain à 21:00 », « Sam. 6 déc. à 21:00 ». */
+        fun startLine(ms: Long, now: Long): String = when {
+            ms <= 0 -> ""
+            daysFrom(now, ms) == 0 -> "À ${hhmm(ms)}"
+            daysFrom(now, ms) == 1 -> "Demain à ${hhmm(ms)}"
+            else -> com.auratv.launcher.util.frenchDate("EEE d MMM", ms).replaceFirstChar { it.titlecase(java.util.Locale.FRANCE) } + " à ${hhmm(ms)}"
+        }
+
+        /** Match terminé (fin connue et passée). */
+        private fun isOver(item: NixItem, now: Long) = item.endMs in 1..now
+
+        /** Pastille d'une carte de match (en majuscules), ou "" s'il n'y a rien à dire. */
+        fun matchBadge(item: NixItem, now: Long): String = when {
+            item.isLive(now) -> "EN DIRECT"
+            isOver(item, now) -> "TERMINÉ"
+            else -> startsAt(item.startMs, now).uppercase(java.util.Locale.FRANCE)
+        }
+
         /** « 1 h 12 » ou « 38 min ». */
         fun duration(min: Long): String = if (min >= 60) "${min / 60} h ${"%02d".format(min % 60)}" else "$min min"
 
@@ -282,7 +313,11 @@ class NixCardArt(private val view: TileView, val item: NixItem) {
                     item.minutesLeft(now)?.let { parts += "encore ${duration(it)}" }
                 }
                 item.isMatch -> {
-                    parts += if (item.isLive(now)) "EN DIRECT" else "À ${hhmm(item.startMs)}"
+                    parts += when {
+                        item.isLive(now) -> "EN DIRECT"
+                        isOver(item, now) -> "Terminé"
+                        else -> startLine(item.startMs, now)
+                    }
                     if (item.subtitle.isNotEmpty()) parts += item.subtitle
                     if (item.next.isNotEmpty()) parts += item.next
                 }

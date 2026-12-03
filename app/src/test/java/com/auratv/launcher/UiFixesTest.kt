@@ -28,6 +28,29 @@ class UiFixesTest {
         }
     }
 
+    // ---- Paramètres → Système : quand la dernière recherche de mise à jour a eu lieu
+
+    @Test fun updateCheckTimeReadsNaturally() {
+        val tz = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Paris"))
+        try {
+            val now = 1_796_067_660_000L // lundi 30 novembre 2026, 20 h 41
+            val h = 3_600_000L
+            assertEquals("aujourd’hui à 08:41", com.auratv.launcher.util.frenchWhen(now - 12 * h, now))
+            assertEquals("hier à 22:41", com.auratv.launcher.util.frenchWhen(now - 22 * h, now))
+            assertEquals("le 27 nov. à 20:41", com.auratv.launcher.util.frenchWhen(now - 72 * h, now))
+            assertEquals(1, com.auratv.launcher.util.calendarDaysBetween(now, now + 4 * h)) // 0 h 41, le lendemain
+        } finally { java.util.TimeZone.setDefault(tz) }
+    }
+
+    @Test fun weatherPlaceNamesTheTownFoundWithoutRepeats() {
+        val r = org.json.JSONObject("""{"name":"Valence","admin1":"Auvergne-Rhône-Alpes","country":"France","latitude":44.9,"longitude":4.9}""")
+        assertEquals("Valence, Auvergne-Rhône-Alpes, France", com.auratv.launcher.weather.Weather.place(r))
+        val paris = org.json.JSONObject("""{"name":"Paris","admin1":"Paris","country":"France"}""")
+        assertEquals("Paris, France", com.auratv.launcher.weather.Weather.place(paris))
+        assertEquals("Monaco", com.auratv.launcher.weather.Weather.place(org.json.JSONObject("""{"name":"Monaco"}""")))
+    }
+
     // ---- C1: shared focus specification
 
     @Test fun focusRingNeverThinnerThanTheSofaMinimum() {
