@@ -2,7 +2,7 @@ name: Publication (release/vX.Y.Z)
 
 # Pousser une branche release/v1.2.3 construit NixTV Home et crée la version GitHub v1.2.3
 # avec NixTVHome-1.2.3.apk, son .sha256 et une copie au nom fixe NixTVHome.apk : le lien
-# https://github.com/Dayti-0/glowhome-tv-launcher/releases/latest/download/NixTVHome.apk (code
+# https://github.com/Dayti-0/Nix-Home-TV/releases/latest/download/NixTVHome.apk (code
 # Downloader) donne toujours la dernière version.
 #
 # APK signé (mises à jour sans désinstaller) : ajouter dans Settings › Secrets and variables ›

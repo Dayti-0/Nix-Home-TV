@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.16 — Nouveau nom du dépôt (2026-12-03)
+
+Code de version 116. Contrat NixTV inchangé (version 2.1).
+
+- Le dépôt GitHub s’appelle désormais **Nix-Home-TV**. La mise à jour automatique interroge directement ce nouveau nom ; les versions précédentes y arrivent par la redirection que GitHub garde pour l’ancien nom.
+- L’aide « depuis un ordinateur » affichée sur la télé donne la nouvelle adresse.
+- Lien Downloader : `https://github.com/Dayti-0/Nix-Home-TV/releases/latest/download/NixTVHome.apk` (l’ancien lien mène au même fichier).
+
 ## 1.0.15 — Prête pour les prochains Android (2026-12-03)
 
 Code de version 115. Contrat NixTV inchangé (version 2.1).

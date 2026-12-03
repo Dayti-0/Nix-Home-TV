@@ -40,12 +40,15 @@ de Projectivy sans les remplacer.
 ## Installer
 
 Prenez `NixTVHome-X.Y.Z.apk` dans les
-[versions publiées](https://github.com/Dayti-0/glowhome-tv-launcher/releases) et vérifiez-le avec
+[versions publiées](https://github.com/Dayti-0/Nix-Home-TV/releases) et vérifiez-le avec
 le fichier `.sha256`.
 
 **Avec l’appli Downloader** (Android TV, Fire TV) : saisissez ce lien, qui donne toujours la
 dernière version (ou un code court créé à partir de lui sur go.aftvnews.com) :
-`https://github.com/Dayti-0/glowhome-tv-launcher/releases/latest/download/NixTVHome.apk`
+`https://github.com/Dayti-0/Nix-Home-TV/releases/latest/download/NixTVHome.apk`
+
+(L’ancien lien, avec `glowhome-tv-launcher` à la place de `Nix-Home-TV`, mène au même fichier : un
+code Downloader déjà créé reste valable.)
 
 Ensuite :
 

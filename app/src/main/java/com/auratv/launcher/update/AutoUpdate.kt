@@ -30,7 +30,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object AutoUpdate {
     private const val TAG = "NixUpdate"
-    private const val LATEST = "https://api.github.com/repos/Dayti-0/glowhome-tv-launcher/releases/latest"
+    // Repository renamed from glowhome-tv-launcher on 2026-12-03: versions up to 1.0.15 still reach
+    // it through GitHub's redirect for renamed repositories; this one asks the new name directly.
+    private const val LATEST = "https://api.github.com/repos/Dayti-0/Nix-Home-TV/releases/latest"
     private const val EVERY_MS = 6 * 60 * 60_000L
     private const val MAX_APK = 40L * 1024 * 1024
     private const val EXTRA_VERSION = "version"
