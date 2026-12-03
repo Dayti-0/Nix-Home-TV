@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.14 — Entretien (2026-12-03)
+
+Code de version 114. Contrat NixTV inchangé (version 2.1).
+
+- Vérifié sur un système Android TV 14 (émulateur) : la 1.0.12 publiée s’installe et s’affiche, la 1.0.13 s’installe par-dessus et annonce la mise à jour.
+- Un ancien fond vidéo (restauré d’une sauvegarde GlowHome) qui ne se lit plus laisse place au fond uni, au lieu d’une image qu’aucun réglage ne permet de choisir.
+- Le Wi-Fi est déclaré facultatif : rien n’exige une télé en Wi-Fi (Ethernet seul suffit).
+- Entretien : avertissements de lint corrigés ou expliqués, Gradle 8.14.8, outils de l’ordinateur (`tools/`) vérifiés par la CI, documentation des tests d’interface à jour.
+
 ## 1.0.13 — Sélection stable, économiseur en français (2026-12-02)
 
 Code de version 113. Contrat NixTV inchangé (version 2.1).
