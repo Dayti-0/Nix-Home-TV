@@ -12,13 +12,17 @@ Process names come from `ps` every 30 s; the app on screen and Wi-Fi every 10 s.
 import http.server
 import json
 import re
+import shutil
 import subprocess
 import sys
 import threading
 import time
 
-if len(sys.argv) < 2:
-    sys.exit("usage: tools/tv_monitor.py <tv-ip>:5555 [port]")
+if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+    print(__doc__.strip())
+    sys.exit(0 if len(sys.argv) > 1 else 2)
+if shutil.which("adb") is None:
+    sys.exit("adb not found: install Android platform-tools and put adb on the PATH")
 DEV = sys.argv[1]
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8765
 TICK = 3.0

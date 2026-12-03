@@ -364,6 +364,7 @@ class MainActivity : Activity() {
         }
 
         override fun onVideoError(message: String) {
+            applyAppearance() // the plain background replaces the video
             toast("Fond vidéo indisponible\u00A0: $message")
         }
     }

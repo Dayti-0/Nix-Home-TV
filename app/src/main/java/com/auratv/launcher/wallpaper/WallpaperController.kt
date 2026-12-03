@@ -73,8 +73,9 @@ class WallpaperController(
         }
         override fun onStruggling(dropPercent: Int) = callbacks.onVideoStruggling(dropPercent)
         override fun onError(message: String) {
-            // Fall back to images so the user never ends up with a black screen.
-            prefs.wallpaperType = Prefs.TYPE_IMAGE
+            // A video wallpaper only comes from an old GlowHome backup: fall back to the plain
+            // background, one of the two NixTV Home offers (Settings › Apparence › Fond).
+            prefs.wallpaperType = Prefs.TYPE_SOLID
             refresh()
             callbacks.onVideoError(message)
         }
