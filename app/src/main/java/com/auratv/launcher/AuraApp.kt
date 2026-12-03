@@ -35,9 +35,9 @@ class AuraApp : Application() {
     }
 
     /**
-     * The kids mode and the remote button shortcuts are gone: what they stored (kids apps, PIN
-     * verifier and its Keystore key, button mappings) is erased once, so none of it lingers on the
-     * TV or in backups.
+     * Settings of removed features (kids mode, remote button shortcuts) and outdated flags (Wi-Fi
+     * name question) are erased once, so none of it lingers on the TV or in backups; that includes
+     * the kids PIN verifier and its Keystore key.
      */
     private fun forgetRemovedFeatures() {
         val family = java.io.File(applicationInfo.dataDir, "shared_prefs/family.xml")
@@ -84,6 +84,6 @@ class AuraApp : Application() {
 
     private companion object {
         val REMOVED_KEYS = listOf("kids_chip", "kids_scenery", "home_button_mappings", "button_mappings",
-            "tried_button", "button_capture_since")
+            "tried_button", "button_capture_since", "asked_wifi_name", "asked_wifi_name_precise", "asked_wifi_location_on")
     }
 }

@@ -161,9 +161,9 @@ internal class NetworkChip(
     companion object {
         private const val REQ_WIFI_NAME = 8
         private const val INVALID_RSSI = -127
-        /** Asked again from 1.0.10: Android 10+ needs the precise location, which was not requested before. */
-        private const val ASKED_PERMISSION = "asked_wifi_name_precise"
-        private const val ASKED_LOCATION = "asked_wifi_location_on"
+        /** Set only once answered (1.0.12): earlier keys were set as soon as the question was shown. */
+        private const val ASKED_PERMISSION = "wifi_name_answered"
+        private const val ASKED_LOCATION = "wifi_location_answered"
         private const val MAX_NAME = 22
 
         const val HEADING = "Afficher le nom de votre Wi-Fi\u00A0?"
