@@ -31,6 +31,13 @@ class NixTvSource(private val ctx: Context) {
     /** Les changements arrivent souvent en rafale (guide des programmes) : une seule relecture. */
     private val reload = Runnable { load() }
 
+    /**
+     * NixTV installé mais injoignable (il démarre encore, la télé est chargée : Android abandonne
+     * un fournisseur qui met plus de 10 s à répondre) : relu un peu plus tard, quelques fois.
+     */
+    private val retry = Runnable { load() }
+    private var failures = 0
+
     private val observer = object : ContentObserver(Bg.main) {
         override fun onChange(selfChange: Boolean) = onChange(selfChange, null)
         override fun onChange(selfChange: Boolean, uri: Uri?) {
@@ -55,6 +62,8 @@ class NixTvSource(private val ctx: Context) {
     fun stop() {
         listener = null
         Bg.main.removeCallbacks(reload)
+        Bg.main.removeCallbacks(retry)
+        failures = 0
         if (observing) try { ctx.contentResolver.unregisterContentObserver(observer) } catch (_: Exception) {}
         observing = false
     }
@@ -69,6 +78,9 @@ class NixTvSource(private val ctx: Context) {
                 val changed = snap != snapshot
                 snapshot = snap
                 nextEnd = snap.nextEndAfter(NixClock.now())
+                Bg.main.removeCallbacks(retry)
+                if (snap.connected || listener == null || !NixTvLauncher.isInstalled(ctx)) failures = 0
+                else if (failures < RETRY_DELAYS_MS.size) Bg.main.postDelayed(retry, RETRY_DELAYS_MS[failures++])
                 val l = listener ?: return@post
                 if (changed || notifyNext) { notifyNext = false; l.onNixTv(snap) }
             }
@@ -89,6 +101,8 @@ class NixTvSource(private val ctx: Context) {
         private const val TAG = "NixTvSource"
         /** Pas plus de cartes par rangée : l'accueil reste léger sur une Fire TV Stick Lite. */
         const val MAX_PER_ROW = 20
+        /** Relectures après un échec : au-delà, NixTV est relu au retour sur l'accueil. */
+        private val RETRY_DELAYS_MS = longArrayOf(10_000, 30_000, 60_000, 120_000)
 
         /** Lecture synchrone des trois rangées (appelée hors du fil principal). */
         fun read(cr: ContentResolver): NixSnapshot {

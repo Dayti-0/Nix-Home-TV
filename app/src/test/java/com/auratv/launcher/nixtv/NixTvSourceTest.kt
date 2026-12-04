@@ -48,6 +48,25 @@ class NixTvSourceTest {
         assertEquals("", snap.channels[1].preview) // adresse du fournisseur : refusée
     }
 
+    @Test fun nixTvThatAnswersLateStillGetsItsRows() {
+        // NixTV installé, mais son fournisseur ne répond pas encore (télé qui démarre).
+        org.robolectric.Shadows.shadowOf(ctx.packageManager).installPackage(
+            android.content.pm.PackageInfo().apply { packageName = NixTvContract.PACKAGE })
+        val got = ArrayList<NixSnapshot>()
+        val src = NixTvSource(ctx)
+        src.start { got += it }
+        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        repeat(20) { Thread.sleep(20); looper.idle() }
+        assertTrue("première lecture ratée : rien à afficher", src.snapshot.isEmpty && !src.snapshot.connected)
+        // Le fournisseur répond enfin : la relecture prévue 10 s plus tard trouve les rangées.
+        Robolectric.setupContentProvider(FakeNixProvider::class.java, NixTvContract.AUTHORITY)
+        looper.idleFor(java.time.Duration.ofSeconds(11))
+        repeat(20) { Thread.sleep(20); looper.idle() }
+        assertTrue("relu tout seul après l'échec", src.snapshot.connected && !src.snapshot.isEmpty)
+        assertTrue(got.last().channels.isNotEmpty())
+        src.stop()
+    }
+
     @Test fun parseSkipsRowsWithoutTitleOrTargetAndCapsRows() {
         val c = MatrixCursor(arrayOf("_id", "title", "target"))
         c.addRow(arrayOf<Any?>(1, "", "x"))

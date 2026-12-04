@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.18 — Rangées NixTV même si NixTV démarre lentement (2026-12-04)
+
+Code de version 118. Contrat NixTV inchangé (version 2.1).
+
+- Si NixTV est installé mais ne répond pas à la première lecture (télé qui démarre, NixTV encore en train de s’ouvrir : Android abandonne au bout de 10 s), l’accueil le relit tout seul après 10 s, 30 s, 1 min puis 2 min. Avant, les rangées NixTV restaient absentes jusqu’au prochain retour sur l’accueil. Vu sur Android TV 14 (émulateur très chargé).
+
 ## 1.0.17 — Nom du Wi-Fi : la question ne se perd plus (2026-12-03)
 
 Code de version 117. Contrat NixTV inchangé (version 2.1).
