@@ -415,6 +415,19 @@ class HomeScreenshotTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun appsButtonRequestOpensAllApps() {
+        tvMode()
+        installApp("org.exemple.films", "Films Plus")
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(1500)
+        // Ce que reçoit l'écran d'accueil quand la touche « Applis » lui est adressée.
+        controller.newIntent(Intent(Intent.ACTION_ALL_APPS))
+        settle(900)
+        assertTrue("Toutes les applis s'ouvre", a.topOverlay is AllAppsOverlay)
+        controller.pause().stop().destroy()
+    }
+
     @Test fun homeWithoutNixTvHasNoNixRows() {
         tvMode()
         listOf("org.exemple.films" to "Films Plus", "org.exemple.musique" to "Musique").forEach { (p, l) -> installApp(p, l) }
