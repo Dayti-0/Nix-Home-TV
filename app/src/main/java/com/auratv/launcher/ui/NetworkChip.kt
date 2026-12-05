@@ -132,7 +132,7 @@ internal class NetworkChip(
                 val perms = if (Build.VERSION.SDK_INT >= 29)
                     arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                 else arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)
-                Triple(ASKED_PERMISSION, MESSAGE, mutableListOf(
+                Triple(ASKED_PERMISSION, message(), mutableListOf(
                     "Continuer" to {
                         answered(ASKED_PERMISSION)
                         try { activity.requestPermissions(perms, REQ_WIFI_NAME) } catch (_: Exception) {}
@@ -167,10 +167,16 @@ internal class NetworkChip(
         private const val MAX_NAME = 22
 
         const val HEADING = "Afficher le nom de votre Wi-Fi\u00A0?"
-        const val MESSAGE = "Android ne donne le nom du réseau Wi-Fi qu’aux applis autorisées à accéder à la position. " +
-            "NixTV Home s’en sert uniquement pour afficher ce nom sur l’accueil et n’utilise jamais votre position.\n" +
-            "Si Android vous laisse choisir, prenez la position exacte\u00A0: avec la position approximative, le nom reste caché. " +
-            "Vous pouvez aussi passer\u00A0: le bouton affichera simplement «\u00A0Wi-Fi\u00A0»."
+        /**
+         * The explanation before Android's location request. Only Android 12+ lets the viewer pick
+         * the approximate location, which keeps the name hidden: before that (the TCL's Android 9)
+         * there is no such choice to warn about.
+         */
+        fun message(sdk: Int = Build.VERSION.SDK_INT): String =
+            "Android ne donne le nom du réseau Wi-Fi qu’aux applis autorisées à accéder à la position. " +
+                "NixTV Home s’en sert uniquement pour afficher ce nom sur l’accueil et n’utilise jamais votre position.\n" +
+                (if (sdk >= 31) "Si Android vous laisse choisir, prenez la position exacte\u00A0: avec la position approximative, le nom reste caché. " else "") +
+                "Vous pouvez aussi passer\u00A0: le bouton affichera simplement «\u00A0Wi-Fi\u00A0»."
         const val LOCATION_MESSAGE = "La localisation de la télé est désactivée\u00A0: Android cache alors le nom du réseau Wi-Fi " +
             "à toutes les applis. Activez-la dans les réglages de la télé pour le voir sur l’accueil " +
             "(NixTV Home n’utilise jamais votre position)."

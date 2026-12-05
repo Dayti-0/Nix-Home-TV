@@ -3,6 +3,7 @@ package com.auratv.launcher
 import com.auratv.launcher.ui.NetworkChip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NetworkChipTest {
@@ -19,6 +20,13 @@ class NetworkChipTest {
         val long = NetworkChip.shortName("Freebox-ABCDEF-Salon-Étage-5GHz")
         assertEquals(22, long.length)
         assertEquals('…', long.last())
+    }
+
+    @Test fun theApproximateLocationWarningOnlyWhereAndroidOffersTheChoice() {
+        // Android 9 (télé TCL) : pas de choix exacte/approximative, la position approximative suffit.
+        assertTrue("approximative" !in NetworkChip.message(28))
+        assertTrue("approximative" !in NetworkChip.message(30))
+        assertTrue("Android 12+ : le choix existe", "prenez la position exacte" in NetworkChip.message(31))
     }
 
     @Test fun signalBarsFollowAndroidsDefaultThresholds() {
