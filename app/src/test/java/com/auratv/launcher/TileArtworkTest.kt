@@ -14,7 +14,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class)
+// 28 : la télé TCL UnionTV (Android TV 9) ; 34 : les télés récentes.
+@Config(sdk = [28, 34], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TileArtworkTest {
     /** A 640×360 white banner with a red logo placed by 200/120 px margins (a layer-list banner). */

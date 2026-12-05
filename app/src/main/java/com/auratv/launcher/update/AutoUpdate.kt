@@ -35,7 +35,11 @@ object AutoUpdate {
     private const val LATEST = "https://api.github.com/repos/Dayti-0/Nix-Home-TV/releases/latest"
     private const val EVERY_MS = 6 * 60 * 60_000L
     private const val MAX_APK = 40L * 1024 * 1024
-    private const val EXTRA_VERSION = "version"
+    internal const val EXTRA_VERSION = "version"
+    internal const val EXTRA_RESCUE = "secours"
+    /** Téléchargements de l'accueil et de la recherche de secours ([rescue], autre processus) : séparés. */
+    private const val DIR = "update"
+    private const val RESCUE_DIR = "update-secours"
     private val running = AtomicBoolean(false)
 
     /** Confirmation demandée par Android : montrée dès que l'accueil est à l'écran. */
@@ -103,11 +107,11 @@ object AutoUpdate {
                 p.updateCheckedAt = System.currentTimeMillis()
                 val r = newer(release, BuildConfig.VERSION_NAME, if (manual) "" else p.updateSkip)
                 if (r == null) {
-                    File(app.cacheDir, "update").deleteRecursively()
+                    for (d in listOf(DIR, RESCUE_DIR)) File(app.cacheDir, d).deleteRecursively()
                     say("NixTV Home est à jour (${BuildConfig.VERSION_NAME})")
                     return@execute
                 }
-                val apk = fetch(app, r)
+                val apk = fetch(app, r, DIR)
                 Bg.main.post { if (manual || homeShown) Toast.makeText(app, "Mise à jour de NixTV Home vers ${r.version}…", Toast.LENGTH_LONG).show() }
                 install(app, apk, r.version)
             } catch (e: Exception) {
@@ -119,9 +123,32 @@ object AutoUpdate {
         }
     }
 
+    /**
+     * Après un plantage ([CrashGuard], dans le processus « :redirect ») : la même recherche, sans
+     * attendre l'accueil qui plante peut-être à chaque ouverture. Avant Android 12, la confirmation
+     * d'Android est montrée dès que la version est prête ([onStatus]).
+     */
+    fun rescue(ctx: Context) {
+        // Ce processus garde les réglages lus à son lancement : relus du disque, au cas où
+        // « Mises à jour automatiques » a été coupé depuis dans l'accueil.
+        @Suppress("DEPRECATION") ctx.getSharedPreferences(Prefs.FILE, Context.MODE_MULTI_PROCESS)
+        val p = Prefs(ctx)
+        if (BuildConfig.DEBUG || !p.autoUpdate) return
+        if (!running.compareAndSet(false, true)) return
+        try {
+            val r = newer(JSONObject(get(LATEST)), BuildConfig.VERSION_NAME, p.updateSkip) ?: return
+            Log.i(TAG, "secours après un plantage : version ${r.version}")
+            install(ctx, fetch(ctx, r, RESCUE_DIR), r.version, rescue = true)
+        } catch (e: Exception) {
+            Log.w(TAG, "secours impossible : ${e.javaClass.simpleName} ${e.message}")
+        } finally {
+            running.set(false)
+        }
+    }
+
     /** L'APK de [r] (téléchargé, ou déjà là d'une fois précédente), vérifié. */
-    private fun fetch(ctx: Context, r: Release): File {
-        val dir = File(ctx.cacheDir, "update").apply { mkdirs() }
+    private fun fetch(ctx: Context, r: Release, dirName: String): File {
+        val dir = File(ctx.cacheDir, dirName).apply { mkdirs() }
         val apk = File(dir, "NixTVHome-${r.version}.apk")
         dir.listFiles()?.forEach { if (it != apk) it.delete() }
         val expected = parseSha256(get(r.sha256)) ?: throw IOException("empreinte illisible")
@@ -139,7 +166,7 @@ object AutoUpdate {
         return apk
     }
 
-    private fun install(ctx: Context, apk: File, version: String) {
+    private fun install(ctx: Context, apk: File, version: String, rescue: Boolean = false) {
         val installer = ctx.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(ctx.packageName)
@@ -151,7 +178,8 @@ object AutoUpdate {
         try {
             installer.openSession(id).use { s ->
                 s.openWrite("base.apk", 0, apk.length()).use { out -> apk.inputStream().use { it.copyTo(out) }; s.fsync(out) }
-                val status = Intent(ctx, UpdateReceiver::class.java).putExtra(EXTRA_VERSION, version)
+                val receiver = if (rescue) RescueStatusReceiver::class.java else UpdateReceiver::class.java
+                val status = Intent(ctx, receiver).putExtra(EXTRA_VERSION, version).putExtra(EXTRA_RESCUE, rescue)
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                 s.commit(PendingIntent.getBroadcast(ctx, id, status, flags).intentSender)
             }
@@ -167,7 +195,9 @@ object AutoUpdate {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 pending = intent.getParcelableExtra(Intent.EXTRA_INTENT)
-                if (homeShown) showPending(ctx)
+                // Secours après un plantage : l'accueil ne viendra peut-être pas, Android demande tout
+                // de suite (Android 9 le permet hors de l'accueil ; Android 12+ installe sans demander).
+                if (homeShown || intent.getBooleanExtra(EXTRA_RESCUE, false)) showPending(ctx)
             }
             PackageInstaller.STATUS_SUCCESS -> Log.i(TAG, "NixTV Home $version installé")
             else -> {
@@ -233,5 +263,14 @@ object AutoUpdate {
 
 /** Résultat de l'installation lancée par [AutoUpdate] (non exporté : seul Android l'envoie). */
 class UpdateReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) = AutoUpdate.onStatus(ctx, intent)
+}
+
+/**
+ * Résultat d'une installation de secours ([AutoUpdate.rescue]), reçu dans le processus « :redirect » :
+ * le processus de l'accueil plante peut-être dès son lancement, il ne pourrait pas montrer la
+ * confirmation d'Android.
+ */
+class RescueStatusReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) = AutoUpdate.onStatus(ctx, intent)
 }

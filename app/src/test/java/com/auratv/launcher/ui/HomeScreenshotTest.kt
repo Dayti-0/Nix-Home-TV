@@ -33,7 +33,7 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class HomeScreenshotTest {
+open class HomeScreenshotTest {
 
     private val ctx get() = RuntimeEnvironment.getApplication()
 
@@ -75,7 +75,10 @@ class HomeScreenshotTest {
         textures.forEach { it.visibility = View.VISIBLE }
         // Sans rendu matériel sur la machine de test : rendu logiciel (coins carrés), jamais d'échec.
         if (result != android.view.PixelCopy.SUCCESS) { b.eraseColor(android.graphics.Color.BLACK); root.draw(android.graphics.Canvas(b)) }
-        val dir = File(System.getProperty("nixtv.screenshots") ?: "build/ecrans").apply { mkdirs() }
+        // docs/ecrans montre l'accueil en 1920×1080 ; les autres configurations restent dans build/.
+        val docs = android.os.Build.VERSION.SDK_INT == 34 && root.width == 1920
+        val dir = File(if (docs) System.getProperty("nixtv.screenshots") ?: "build/ecrans"
+            else "build/ecrans-sdk${android.os.Build.VERSION.SDK_INT}-${root.width}x${root.height}").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -364,6 +367,11 @@ class HomeScreenshotTest {
         installApp("org.exemple.films", "Films Plus")
         shadowOf(ctx).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
         shadowOf(ctx.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(true)
+        // Avant Android 11, les barres viennent de WifiManager.calculateSignalLevel(rssi, 5), que
+        // Robolectric remplace par un pourcentage fixe : on lui donne le résultat d'Android 9 pour ce
+        // signal (-60 dBm : 3 barres, -84 dBm : 1 barre).
+        fun android9Level(bars: Int) { if (android.os.Build.VERSION.SDK_INT < 30) org.robolectric.shadows.ShadowWifiManager.setSignalLevelInPercent(bars / 4f) }
+        android9Level(3)
         connectWifi("Maison", -60)
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val a = controller.get()
@@ -372,6 +380,7 @@ class HomeScreenshotTest {
         assertEquals("le nom du réseau au lieu de « Wi-Fi »", "Maison", chip.text)
         assertEquals("bon signal : 3 barres sur 4", 3, chip.level)
         // Android annonce un signal plus faible : les barres suivent sans attendre.
+        android9Level(1)
         a.sendBroadcast(Intent(android.net.wifi.WifiManager.RSSI_CHANGED_ACTION).putExtra(android.net.wifi.WifiManager.EXTRA_NEW_RSSI, -84))
         settle(300)
         assertEquals("signal faible : 1 barre", 1, chip.level)
@@ -412,6 +421,36 @@ class HomeScreenshotTest {
         chip.performClick(); settle(600)
         val shown = texts(a.window.decorView)
         assertTrue(shown.toString(), shown.contains(NetworkChip.HEADING) && shown.contains("Réglages Wi-Fi"))
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun aboutPageShowsTheLastCrash() {
+        tvMode()
+        installApp("org.exemple.films", "Films Plus")
+        val boom = NullPointerException().apply {
+            stackTrace = arrayOf(StackTraceElement("com.auratv.launcher.ui.TileView", "onDraw", "TileView.kt", 42))
+        }
+        com.auratv.launcher.update.CrashGuard.record(ctx, boom, FakeNixProvider.NOW - 3_600_000)
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(1500)
+        a.openSettings(); settle(900)
+        views(a.window.decorView).filterIsInstance<android.widget.TextView>().single { it.text == "À propos" && it.isShown }
+            .let { (it.parent as View).performClick() }
+        settle(900)
+        val shown = texts(a.window.decorView)
+        // « le 30 nov. à 19:41 » : la date dépend du vrai jour où le test tourne.
+        assertTrue(shown.toString(), shown.any {
+            it.startsWith("Dernier plantage : ") &&
+                it.endsWith(" à 19:41, version ${com.auratv.launcher.BuildConfig.VERSION_NAME}\nNullPointerException · ui.TileView.onDraw:42")
+        })
+        // La télécommande descend jusqu'à la dernière ligne, sous le bas de l'écran au départ.
+        key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
+        repeat(12) { key(a, KeyEvent.KEYCODE_DPAD_DOWN) }
+        val last = views(a.window.decorView).filterIsInstance<android.widget.TextView>().single { it.text == "Vie privée" }
+        assertTrue("la dernière ligne est sélectionnée", (last.parent.parent as View).isFocused || (last.parent as View).isFocused)
+        val loc = IntArray(2); last.getLocationInWindow(loc)
+        assertTrue("et à l'écran (y=${loc[1]})", loc[1] > 0 && loc[1] + last.height <= a.window.decorView.height)
         controller.pause().stop().destroy()
     }
 

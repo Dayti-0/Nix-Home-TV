@@ -24,8 +24,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
-    <!-- Only the screensaver's photo-of-the-day download uses the network (Bing or NASA); the
-         launcher itself never does. Choosing "Aura wallpapers (offline)" turns it off entirely. -->
+    <!-- Network: NixTV Home's own updates (GitHub), the weather if a town is set (Open-Meteo) and
+         the screensaver's photo of the day (Bing or NASA). No account, no tracking. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Home-button redirect + "Recently used" row. Granted once over ADB on Fire TV
@@ -162,6 +162,18 @@
         </receiver>
 
         <receiver android:name=".update.UpdateReceiver" android:exported="false" />
+
+        <!-- Recherche de mise à jour après un plantage : hors de l'accueil, qui plante peut-être à
+             chaque ouverture (voir CrashGuard). -->
+        <service
+            android:name=".update.RescueUpdateJob"
+            android:process=":redirect"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name=".update.RescueStatusReceiver"
+            android:process=":redirect"
+            android:exported="false" />
 
         <!-- Experimental instant Home (off unless explicitly enabled). -->
         <service

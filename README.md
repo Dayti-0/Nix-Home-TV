@@ -30,6 +30,8 @@ fictifs.*
 - **Touche Accueil sur Fire TV** (Paramètres → Système → Touche Accueil).
 - **Mise à jour automatique** au démarrage de la télé depuis les versions publiées ici (sans
   confirmation sur Android 12+ ; Android demande une fois d’autoriser NixTV Home à installer des applis).
+  Si NixTV Home plante, une recherche part aussitôt hors de l’accueil : une version corrigée arrive
+  même si l’accueil plantait à chaque ouverture. Le dernier plantage de la version installée est affiché dans Paramètres → À propos.
 - **Météo discrète** à côté de la date (Paramètres → NixTV → Météo ; Open-Meteo, sans compte).
 - **En français**, heure sur 24 h.
 - **Léger** : vues Android de base, sans AndroidX ni Compose ; APK d’environ 1,4 Mo.

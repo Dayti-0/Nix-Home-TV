@@ -262,11 +262,11 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         list.removeAllViews()
         val items = page.build()
         for (item in items) list.addView(makeView(item))
-        // A page with nothing to select (e.g. "No hidden apps") still takes focus on its first
-        // message, so focus never stays parked on the sidebar where ▲▼ would switch sections.
+        // A page with nothing to select ("À propos", "No hidden apps") still takes focus, so focus
+        // never stays parked on the sidebar where ▲▼ would switch sections, and ▼ walks down its
+        // lines: those below the bottom of the screen can be read too.
         if (items.all { it is Info || it is Section }) {
-            val first = items.indexOfFirst { it is Info }
-            if (first >= 0) list.getChildAt(first).isFocusable = true
+            items.forEachIndexed { i, item -> if (item is Info) list.getChildAt(i).isFocusable = true }
         }
         scroll.scrollTo(0, 0)
         rendering = false
@@ -573,7 +573,9 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             if (DefaultHome.isAuraHome(ctx)) "C’est fait\u00A0: la touche Accueil ouvre NixTV Home" else "Pour que la touche Accueil ouvre NixTV Home") { activity.homePrompt.offer() }
         items += Toggle("Garder la télé légère", "Libère les images en cache quand vous quittez l’accueil.",
             { p.keepTvLight }, { p.keepTvLight = it })
-        items += Toggle("Mises à jour automatiques", "Au démarrage de la télé, installe la dernière version publiée",
+        // Avant Android 12, Android demande de confirmer chaque installation (télé TCL : Android 9).
+        items += Toggle("Mises à jour automatiques", if (Build.VERSION.SDK_INT >= 31) "Au démarrage de la télé, installe la dernière version publiée"
+            else "Au démarrage de la télé, propose la dernière version publiée ; Android demande de confirmer",
             { p.autoUpdate }, { p.autoUpdate = it; if (it) activity.checkForUpdate() })
         items += Action("Rechercher une mise à jour", "Version installée\u00A0: ${BuildConfig.VERSION_NAME}" +
             p.updateCheckedAt.takeIf { it > 0L }?.let { " · dernière recherche ${com.auratv.launcher.util.frenchWhen(it)}" }.orEmpty()) {
@@ -696,8 +698,13 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     private fun aboutPage() = Page("À propos") {
         val rt = Runtime.getRuntime()
-        listOf(
+        // Ce que montre une photo de cet écran quand quelque chose a mal tourné sur la télé.
+        val crash = com.auratv.launcher.update.CrashGuard.lastOfThisVersion(ctx)?.let { c ->
+            Info("Dernier plantage : ${com.auratv.launcher.util.frenchWhen(c.at)}, version ${c.version}\n${c.cause}", "")
+        }
+        listOfNotNull(
             Info("Version", BuildConfig.VERSION_NAME),
+            crash,
             Info("Appareil", "${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"),
             Info("Accueil prêt en", activity.startupMs?.let { "$it ms" } ?: "—"),
             Info("Mémoire du lanceur (PSS)", "${android.os.Debug.getPss() / 1024} Mo"),

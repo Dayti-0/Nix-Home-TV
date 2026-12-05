@@ -24,6 +24,8 @@ class AuraApp : Application() {
         prefs = Prefs(this)
         isRedirectProcess = currentProcessName().endsWith(":redirect")
         if (isRedirectProcess) return
+        // Plantage de l'accueil : noté, et une recherche de mise à jour part hors de l'accueil.
+        com.auratv.launcher.update.CrashGuard.install(this)
         forgetRemovedFeatures()
         tiles = TileCache(this)
         repo = AppRepository(this, prefs)

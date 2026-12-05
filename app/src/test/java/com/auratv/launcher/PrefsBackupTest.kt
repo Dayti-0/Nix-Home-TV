@@ -11,7 +11,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class)
+// 28 : la télé TCL UnionTV (Android TV 9) ; 34 : les télés récentes.
+@Config(sdk = [28, 34], application = android.app.Application::class)
 class PrefsBackupTest {
 
     @Test fun restoreBringsBackTheSettingsButKeepsWhatBelongsToThisTv() {
