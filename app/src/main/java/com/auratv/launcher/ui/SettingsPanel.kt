@@ -544,12 +544,16 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     private fun nixPage() = Page("NixTV") {
         listOf(
             Info("NixTV", activity.nixStatus()),
-            Toggle("Rangées NixTV", "Chaînes favorites, Reprendre et matchs en direct en haut de l’accueil",
+            Toggle("Rangées NixTV", "Chaînes favorites, matchs en direct et Reprendre en haut de l’accueil",
                 { p.nixRows }, { p.nixRows = it; activity.applyAppearance() }),
+            Toggle("Rangée Dernières chaînes", "Les chaînes regardées dernièrement dans NixTV, hors favorites",
+                { p.nixRecentRow }, { p.nixRecentRow = it; activity.applyAppearance() }),
             Toggle("Grand fond flouté", "L’image de l’élément sélectionné, floutée, derrière l’accueil",
                 { p.heroBackdrop }, { p.heroBackdrop = it; activity.applyAppearance() }),
-            Toggle("Aperçu vidéo des chaînes", "Sur une chaîne favorite sélectionnée 1,5 s, sans le son",
+            Toggle("Aperçu vidéo des chaînes", "Sur une chaîne sélectionnée 1,5 s",
                 { p.nixPreview }, { p.nixPreview = it; if (!it) activity.stopPreview() }),
+            Toggle("Son de l’aperçu", "Le son de la chaîne arrive en douceur avec l’image",
+                { p.nixPreviewSound }, { p.nixPreviewSound = it; activity.previewSoundChanged() }),
             Action("Météo", p.weatherPlace.takeIf { p.weatherCity.isNotEmpty() && it.isNotEmpty() && p.weatherResolvedCity == p.weatherCity }
                 ?.let { "Lieu trouvé\u00A0: $it" } ?: "Ville affichée à côté de la date (Open-Meteo, sans compte)",
                 value = p.weatherCity.ifEmpty { "Désactivée" }) {

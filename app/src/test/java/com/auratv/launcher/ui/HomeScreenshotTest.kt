@@ -147,6 +147,15 @@ open class HomeScreenshotTest {
         assertTrue("match en cours : la barre est là", views(a.window.decorView).any { it is ProgressLine && it.isShown })
         key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
 
+        // Dernières chaînes regardées (contrat v3), sans la favorite que NixTV y a laissée.
+        key(a, KeyEvent.KEYCODE_DPAD_DOWN)
+        val last = focused(a) as TileCell
+        assertTrue(last.media?.isChannel == true)
+        val strip = last.parent as android.view.ViewGroup
+        assertEquals(listOf("Musique Live", "Histoire"), (0 until strip.childCount).map { (strip.getChildAt(it) as TileCell).media?.title })
+        assertTrue("titre de la rangée", texts(a.window.decorView).any { it.equals("Dernières chaînes", true) })
+        capture(a, "accueil-dernieres-chaines")
+
         key(a, KeyEvent.KEYCODE_DPAD_DOWN)
         assertEquals("film", (focused(a) as TileCell).media?.kind)
         capture(a, "accueil-reprendre")
@@ -166,7 +175,7 @@ open class HomeScreenshotTest {
         @Suppress("DEPRECATION") a.onBackPressed(); settle(600)
 
         // Un clic sur une chaîne ouvre NixTV sur cette chaîne.
-        key(a, KeyEvent.KEYCODE_DPAD_UP); key(a, KeyEvent.KEYCODE_DPAD_UP); key(a, KeyEvent.KEYCODE_DPAD_UP)
+        repeat(4) { key(a, KeyEvent.KEYCODE_DPAD_UP) }
         repeat(6) { if ((focused(a) as TileCell).media?.title != "Horizon") key(a, KeyEvent.KEYCODE_DPAD_LEFT) }
         assertEquals("Horizon", (focused(a) as TileCell).media?.title)
         assertEquals("pas d'aperçu avant 1,5 s", null, a.previewUrl)
@@ -217,6 +226,33 @@ open class HomeScreenshotTest {
         controller.restart().start().resume()
         settle(900)
         assertEquals(before, (focused(a) as TileCell).media?.title)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun aWindowOverHomeStopsThePreviewUntilHomeIsBack() {
+        tvMode()
+        Robolectric.setupContentProvider(FakeNixProvider::class.java, NixTvContract.AUTHORITY)
+        installApp(NixTvContract.PACKAGE, "NixTV")
+        installApp("org.exemple.films", "Films Plus")
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        controller.windowFocusChanged(true)
+        settle(3000)
+        assertEquals("Horizon", (focused(a) as TileCell).media?.title)
+        assertEquals(FakeNixProvider.PREVIEW_OK, a.previewUrl)
+        assertTrue("avec le son (réglage par défaut)", a.previewPlayer!!.withSound())
+
+        // Assistant vocal, économiseur d'écran, panneau de la télé : ni image ni son dessous.
+        controller.windowFocusChanged(false)
+        assertEquals(null, a.previewUrl)
+        settle(2500)
+        assertEquals("pas de reprise tant que la fenêtre est là", null, a.previewUrl)
+
+        // L'accueil retrouve la main : l'aperçu de la carte sélectionnée revient après 1,5 s.
+        controller.windowFocusChanged(true)
+        assertEquals(null, a.previewUrl)
+        settle(1800)
+        assertEquals(FakeNixProvider.PREVIEW_OK, a.previewUrl)
         controller.pause().stop().destroy()
     }
 

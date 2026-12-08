@@ -16,7 +16,7 @@ object NixTvContract {
     const val PACKAGE = "tv.nextv.app"
     const val AUTHORITY = "tv.nextv.app.launcher"
     /** Version du contrat que ce lanceur sait lire (colonne `version` de [PATH_INFO]). */
-    const val VERSION = 2
+    const val VERSION = 3
 
     val BASE: Uri = Uri.parse("content://$AUTHORITY")
 
@@ -26,6 +26,11 @@ object NixTvContract {
     const val PATH_RESUME = "resume"
     /** Matchs en direct (ou sur le point de commencer). */
     const val PATH_LIVE = "live"
+    /**
+     * Version 3 : chaînes regardées dernièrement (la plus récente d'abord), sans les favorites,
+     * mêmes colonnes que [PATH_CHANNELS]. Un NixTV plus ancien n'en a pas : rangée absente.
+     */
+    const val PATH_RECENT = "recent"
     /** Une seule ligne : `version` (entier). Facultatif. */
     const val PATH_INFO = "info"
 

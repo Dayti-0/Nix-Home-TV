@@ -56,14 +56,16 @@ data class NixSnapshot(
     val channels: List<NixItem> = emptyList(),
     val resume: List<NixItem> = emptyList(),
     val live: List<NixItem> = emptyList(),
+    /** Chaînes regardées dernièrement, hors favorites (contrat v3). */
+    val recent: List<NixItem> = emptyList(),
     /** Le fournisseur de NixTV a répondu (même sans rien à montrer). */
     val connected: Boolean = false,
 ) {
-    val isEmpty get() = channels.isEmpty() && resume.isEmpty() && live.isEmpty()
+    val isEmpty get() = channels.isEmpty() && resume.isEmpty() && live.isEmpty() && recent.isEmpty()
 
     /** Première fin de programme ou de match après [nowMs] (Long.MAX_VALUE s'il n'y en a pas). */
     fun nextEndAfter(nowMs: Long): Long =
-        (channels.asSequence() + live.asSequence()).map { it.endMs }.filter { it > nowMs }.minOrNull() ?: Long.MAX_VALUE
+        (channels.asSequence() + recent.asSequence() + live.asSequence()).map { it.endMs }.filter { it > nowMs }.minOrNull() ?: Long.MAX_VALUE
 
     companion object { val EMPTY = NixSnapshot() }
 }

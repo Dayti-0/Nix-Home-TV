@@ -104,7 +104,7 @@ class NixTvSource(private val ctx: Context) {
         /** Relectures après un échec : au-delà, NixTV est relu au retour sur l'accueil. */
         private val RETRY_DELAYS_MS = longArrayOf(10_000, 30_000, 60_000, 120_000)
 
-        /** Lecture synchrone des trois rangées (appelée hors du fil principal). */
+        /** Lecture synchrone des rangées (appelée hors du fil principal). */
         fun read(cr: ContentResolver): NixSnapshot {
             val version = try {
                 cr.query(NixTvContract.uri(NixTvContract.PATH_INFO), null, null, null, null)?.use { c ->
@@ -118,6 +118,9 @@ class NixTvSource(private val ctx: Context) {
                 channels = query(cr, NixTvContract.PATH_CHANNELS, NixTvContract.KIND_CHANNEL),
                 resume = query(cr, NixTvContract.PATH_RESUME, NixTvContract.KIND_MOVIE),
                 live = query(cr, NixTvContract.PATH_LIVE, NixTvContract.KIND_MATCH),
+                // Version 3 seulement : un NixTV plus ancien ne connaît pas cette rangée.
+                recent = if ((version ?: NixTvContract.VERSION) >= 3) query(cr, NixTvContract.PATH_RECENT, NixTvContract.KIND_CHANNEL)
+                    else emptyList(),
                 connected = true,
             )
         }

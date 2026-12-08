@@ -89,6 +89,9 @@ class MainActivity : Activity() {
     private lateinit var resumeRow: HomeRow
     private lateinit var liveHeader: TextView
     private lateinit var liveRow: HomeRow
+    /** « Dernières chaînes » : chaînes regardées dernièrement dans NixTV, hors favorites. */
+    private lateinit var lastChannelsHeader: TextView
+    private lateinit var lastChannelsRow: HomeRow
     private val nixSource by lazy { com.auratv.launcher.nixtv.NixTvSource(this) }
     val nixImages by lazy { com.auratv.launcher.nixtv.NixImages(this) }
     private var nix = com.auratv.launcher.nixtv.NixSnapshot.EMPTY
@@ -161,7 +164,7 @@ class MainActivity : Activity() {
         trace.mark("activity")
         setContentView(buildViews())
         hero = NixHero(this, heroBackdrop,
-            previewAllowed = { homeVisible && overlays.isEmpty() },
+            previewAllowed = { homeVisible && !covered && overlays.isEmpty() },
             keyOf = ::cellKey)
         network = NetworkChip(this, chipWifi) { checkForUpdate() }
         trace.mark("views")
@@ -201,9 +204,20 @@ class MainActivity : Activity() {
 
     internal val homePrompt = HomePrompt(this)
 
+    /**
+     * Une autre fenêtre est passée devant l'accueil (assistant vocal, économiseur d'écran, panneau
+     * de la télé…) : pas d'aperçu, ni son, tant qu'elle est là ; il reprend sur la carte
+     * sélectionnée quand l'accueil retrouve la main.
+     */
+    private var covered = false
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) homePrompt.onWindowFocused()
+        covered = !hasFocus
+        if (hasFocus) {
+            homePrompt.onWindowFocused()
+            ((currentFocus ?: window.decorView.findFocus()) as? TileCell)?.let { hero?.schedulePreview(it.media) }
+        } else stopPreview()
     }
 
     override fun onResume() {
@@ -529,6 +543,7 @@ class MainActivity : Activity() {
         channelsHeader = rowHeader("Chaînes favorites"); channelsRow = nixRow()
         resumeHeader = rowHeader("Reprendre"); resumeRow = nixRow()
         liveHeader = rowHeader("En direct"); liveRow = nixRow()
+        lastChannelsHeader = rowHeader("Dernières chaînes"); lastChannelsRow = nixRow()
         favHeader = rowHeader("Applications")
         favRow = HomeRow(this).apply {
             setPadding(safeH, 12.dp, safeH, 6.dp)
@@ -550,7 +565,7 @@ class MainActivity : Activity() {
             verticalExit = { dir, idx -> rowExit(this, dir, idx) }
             onCellFocused = { idx -> onRowCellFocused(this, idx) }
         }
-        for ((h, r) in listOf(channelsHeader to channelsRow, liveHeader to liveRow, resumeHeader to resumeRow)) {
+        for ((h, r) in listOf(channelsHeader to channelsRow, liveHeader to liveRow, lastChannelsHeader to lastChannelsRow, resumeHeader to resumeRow)) {
             column.addView(h, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 12.dp })
             column.addView(r, LinearLayout.LayoutParams(match(), wrap()))
             h.visibility = View.GONE; r.visibility = View.GONE
@@ -607,8 +622,14 @@ class MainActivity : Activity() {
     /** Adresse de l'aperçu en cours ou en attente de surface (tests). */
     internal val previewUrl: String? get() = hero?.previewUrl
 
+    /** Lecteur de l'aperçu (tests). */
+    internal val previewPlayer: PreviewPlayer? get() = hero?.previewPlayer
+
     /** Arrêt immédiat de l'aperçu vidéo (NixTV n'a qu'une connexion par abonnement). */
     fun stopPreview() { hero?.stopPreview() }
+
+    /** Réglage « Son de l'aperçu » changé : l'aperçu en cours le suit tout de suite. */
+    fun previewSoundChanged() { hero?.previewSoundChanged() }
 
     /** Ligne d'infos, résumé et avancement du bandeau (aussi rappelé chaque minute). */
     private fun refreshHeroDetails() {
@@ -642,7 +663,7 @@ class MainActivity : Activity() {
     private fun bindNixRows() {
         val show = prefs.nixRows
         val focusedKey = ((currentFocus ?: window.decorView.findFocus()) as? TileCell)?.let { cellKey(it) }
-        val hadNix = channelsRow.cellCount + liveRow.cellCount + resumeRow.cellCount > 0
+        val hadNix = channelsRow.cellCount + liveRow.cellCount + lastChannelsRow.cellCount + resumeRow.cellCount > 0
         val used = HashSet<String>()
         fun fill(header: TextView, row: HomeRow, items: List<com.auratv.launcher.nixtv.NixItem>, w: Int, h: Int) {
             val list = if (show) items else emptyList()
@@ -653,6 +674,10 @@ class MainActivity : Activity() {
         val cw = 196.dp; val ch = cw * 9 / 16
         fill(channelsHeader, channelsRow, nix.channels, cw, ch)
         fill(liveHeader, liveRow, nix.live, 230.dp, 230.dp * 9 / 16)
+        // Une carte ne peut être que dans une rangée : jamais une favorite ici (NixTV les retire déjà).
+        val favorites = nix.channels.mapTo(HashSet()) { it.target }
+        fill(lastChannelsHeader, lastChannelsRow,
+            if (prefs.nixRecentRow) nix.recent.filter { it.target !in favorites } else emptyList(), cw, ch)
         fill(resumeHeader, resumeRow, nix.resume, 104.dp, 156.dp)
         nixCells.keys.retainAll(used)
         val hasNix = used.isNotEmpty()
@@ -738,7 +763,7 @@ class MainActivity : Activity() {
         date.text = com.auratv.launcher.util.frenchDate("EEEE  d MMMM", com.auratv.launcher.nixtv.NixClock.now())
         // Avancement des programmes : recalculé à l'heure qu'il est, sans relire NixTV…
         if (::channelsRow.isInitialized) {
-            for (r in listOf(channelsRow, liveRow)) for (i in 0 until r.cellCount) r.cellAt(i)?.tile?.invalidate()
+            for (r in listOf(channelsRow, liveRow, lastChannelsRow)) for (i in 0 until r.cellCount) r.cellAt(i)?.tile?.invalidate()
             refreshHeroDetails()
             // …sauf quand un programme affiché se termine : le suivant vient de NixTV.
             nixSource.reloadIfEnded(com.auratv.launcher.nixtv.NixClock.now())
@@ -797,7 +822,7 @@ class MainActivity : Activity() {
         hint.setTextColor(Style.withAlpha(t.text, 205))
         listOf(chipApps, chipWifi, chipSettings).forEach { it.invalidate() }
         appsHeader.setTextColor(Style.withAlpha(t.text, 205))
-        for (h in listOf(favHeader, channelsHeader, resumeHeader, liveHeader)) h.setTextColor(Style.withAlpha(t.text, 205))
+        for (h in listOf(favHeader, channelsHeader, resumeHeader, liveHeader, lastChannelsHeader)) h.setTextColor(Style.withAlpha(t.text, 205))
         recentsHeader.setTextColor(Style.withAlpha(t.text, 205))
 
         positionColumn()
@@ -938,7 +963,7 @@ class MainActivity : Activity() {
     private fun cellKey(c: TileCell): String = c.media?.let { "nix:${it.key}" } ?: c.entry?.key ?: if (c === addCell) "add" else "all"
 
     /** Toutes les rangées, de haut en bas. */
-    private fun allRows(): List<HomeRow> = listOf(channelsRow, liveRow, resumeRow, favRow, recentsRow, appsRow)
+    private fun allRows(): List<HomeRow> = listOf(channelsRow, liveRow, lastChannelsRow, resumeRow, favRow, recentsRow, appsRow)
 
     private fun visibleRows(): List<HomeRow> =
         allRows().filter { it.visibility == View.VISIBLE && it.cellCount > 0 }
@@ -947,7 +972,7 @@ class MainActivity : Activity() {
 
     /** Le titre au-dessus d'une rangée. */
     private fun rowTop(row: HomeRow): View = when (row) {
-        channelsRow -> channelsHeader; liveRow -> liveHeader; resumeRow -> resumeHeader
+        channelsRow -> channelsHeader; liveRow -> liveHeader; lastChannelsRow -> lastChannelsHeader; resumeRow -> resumeHeader
         favRow -> favHeader; recentsRow -> recentsHeader; else -> appsHeader
     }
 

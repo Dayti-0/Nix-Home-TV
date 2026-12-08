@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.20 — Aperçu avec le son, dernières chaînes (2026-12-08)
+
+Code de version 120. Contrat NixTV version 3 (rangée des dernières chaînes, NixTV 3.0.56) ; avec un NixTV plus ancien, tout marche comme avant, sans cette rangée.
+
+- **L’aperçu des chaînes a le son.** Muet jusqu’à la première image, puis le son monte en douceur (0,8 s). Une autre appli qui prend le son (Alexa, musique) le coupe ou le baisse, et il est rendu dès que l’aperçu s’arrête. Paramètres → NixTV → « Son de l’aperçu » pour le couper (l’image reste).
+- **Nouvelle rangée « Dernières chaînes »** (avec NixTV 3.0.56) : les chaînes regardées dernièrement dans NixTV, hors favorites, la plus récente d’abord, avec le programme en cours et l’aperçu. Entre « En direct » et « Reprendre » ; Paramètres → NixTV → « Rangée Dernières chaînes » pour la masquer.
+- **Une fenêtre par-dessus l’accueil arrête l’aperçu** (Alexa, écran de veille, panneau de la télé) : plus de son sous une autre fenêtre. Il reprend au retour sur l’accueil.
+- Avec NixTV 3.0.56, « Retour » dans une chaîne ouverte depuis l’accueil reste dans NixTV (menu des chaînes, comme dans l’appli) ; la touche Accueil ramène ici.
+
 ## 1.0.19 — Filet de sécurité pour les mises à jour (2026-12-05)
 
 Code de version 119. Contrat NixTV inchangé (version 2.1).

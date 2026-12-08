@@ -7,8 +7,8 @@ import com.auratv.launcher.util.Bg
 
 /**
  * The big picture behind Home's title: the selected card's backdrop (a sharp image, or a
- * pre-computed blur of its poster, logo or app banner) and, on a favourite channel left selected
- * for [PREVIEW_DELAY_MS], its muted video preview (NixTV contract v2).
+ * pre-computed blur of its poster, logo or app banner) and, on a channel card left selected
+ * for [PREVIEW_DELAY_MS], its video preview, with sound unless turned off (NixTV contract v2).
  */
 internal class NixHero(
     private val a: MainActivity,
@@ -30,6 +30,7 @@ internal class NixHero(
         val p = player ?: PreviewPlayer(backdrop.video).also {
             it.onShown = { backdrop.videoShown() }
             it.onLoading = { on -> backdrop.setLoading(on) }
+            it.withSound = { a.prefs.nixPreviewSound }
             player = it
         }
         p.onFailed = { previewKey = "" }
@@ -40,9 +41,9 @@ internal class NixHero(
         a.prefs.nixPreview && a.prefs.heroBackdrop && previewAllowed()
 
     /**
-     * Une chaîne favorite qui reste sélectionnée 1,5 s lance son aperçu (sans le son) ; toute
-     * autre sélection l'arrête tout de suite. La même chaîne redonnée par NixTV (nouveau jeton)
-     * ne relance pas la lecture.
+     * Une chaîne qui reste sélectionnée 1,5 s lance son aperçu (avec le son, en fondu, si le
+     * réglage le permet) ; toute autre sélection l'arrête tout de suite. La même chaîne redonnée
+     * par NixTV (nouveau jeton) ne relance pas la lecture.
      */
     fun schedulePreview(item: NixItem?) {
         Bg.main.removeCallbacks(previewRunnable)
@@ -55,6 +56,12 @@ internal class NixHero(
 
     /** Adresse de l'aperçu en cours ou en attente de surface (tests). */
     val previewUrl: String? get() = player?.currentUrl
+
+    /** Lecteur de l'aperçu (tests). */
+    internal val previewPlayer: PreviewPlayer? get() = player
+
+    /** Réglage « Son de l'aperçu » changé : appliqué à l'aperçu en cours. */
+    fun previewSoundChanged() { player?.soundChanged() }
 
     /** Arrêt immédiat et libération du lecteur (NixTV n'a qu'une connexion par abonnement). */
     fun stopPreview() {

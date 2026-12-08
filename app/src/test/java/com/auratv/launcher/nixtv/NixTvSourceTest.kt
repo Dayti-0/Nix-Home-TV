@@ -49,6 +49,19 @@ class NixTvSourceTest {
         assertEquals("", snap.channels[1].preview) // adresse du fournisseur : refusée
     }
 
+    @Test fun recentChannelsComeWithContractVersion3Only() {
+        Robolectric.setupContentProvider(FakeNixProvider::class.java, NixTvContract.AUTHORITY)
+        val snap = NixTvSource.read(ctx.contentResolver)
+        assertEquals(listOf("Musique Live", "Info 24", "Histoire"), snap.recent.map { it.title })
+        assertTrue(snap.recent.all { it.isChannel })
+        assertEquals("chaine:200", snap.recent[0].target)
+        // NixTV plus ancien (contrat v2) : la rangée n'est même pas demandée.
+        FakeNixProvider.VERSION = 2
+        try {
+            assertTrue(NixTvSource.read(ctx.contentResolver).recent.isEmpty())
+        } finally { FakeNixProvider.VERSION = 3 }
+    }
+
     @Test fun nixTvThatAnswersLateStillGetsItsRows() {
         // NixTV installé, mais son fournisseur ne répond pas encore (télé qui démarre).
         org.robolectric.Shadows.shadowOf(ctx.packageManager).installPackage(

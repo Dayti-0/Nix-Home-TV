@@ -27,7 +27,7 @@ class FakeNixProvider : ContentProvider() {
         val min = 60_000L
         val c = NixTvContract
         return when (uri.lastPathSegment) {
-            c.PATH_INFO -> MatrixCursor(arrayOf(c.COL_VERSION)).apply { addRow(arrayOf<Any>(1)) }
+            c.PATH_INFO -> MatrixCursor(arrayOf(c.COL_VERSION)).apply { addRow(arrayOf<Any>(VERSION)) }
             c.PATH_CHANNELS -> MatrixCursor(arrayOf(c.COL_ID, c.COL_KIND, c.COL_TITLE, c.COL_SUBTITLE, c.COL_DESCRIPTION,
                 c.COL_NEXT, c.COL_IMAGE, c.COL_START, c.COL_END, c.COL_TARGET, c.COL_PREVIEW)).apply {
                 CHANNELS.forEachIndexed { i, ch ->
@@ -41,6 +41,17 @@ class FakeNixProvider : ContentProvider() {
                 addRow(arrayOf<Any?>(50L, c.KIND_CHANNEL, "Dessins animés 24/24", "", "", "", "", 0L, 0L, "chaine:150", null))
                 // Ligne invalide (pas de cible) : doit être ignorée.
                 addRow(arrayOf<Any?>(99L, c.KIND_CHANNEL, "Sans cible", "", "", "", "", 0L, 0L, "", null))
+            }
+            // Contrat v3 : chaînes regardées dernièrement. La deuxième est aussi une favorite (NixTV
+            // pris entre deux lectures) : le lanceur ne doit pas la montrer deux fois.
+            c.PATH_RECENT -> MatrixCursor(arrayOf(c.COL_ID, c.COL_KIND, c.COL_TITLE, c.COL_SUBTITLE, c.COL_NEXT,
+                c.COL_IMAGE, c.COL_START, c.COL_END, c.COL_TARGET)).apply {
+                RECENT.forEachIndexed { i, ch ->
+                    addRow(arrayOf<Any?>(i + 1L, c.KIND_CHANNEL, ch[0], ch[1], ch[2], img("logo", 100 + i),
+                        now - (20 + i * 5) * min, now + (25 + i * 11) * min, "chaine:${200 + i}"))
+                    if (i == 0) addRow(arrayOf<Any?>(9L, c.KIND_CHANNEL, CHANNELS[3][0], CHANNELS[3][1], CHANNELS[3][3],
+                        img("logo", 3), now - 30 * min, now + 30 * min, "chaine:103"))
+                }
             }
             c.PATH_RESUME -> MatrixCursor(arrayOf(c.COL_ID, c.COL_KIND, c.COL_TITLE, c.COL_SUBTITLE, c.COL_DESCRIPTION,
                 c.COL_IMAGE, c.COL_BACKDROP, c.COL_POSITION, c.COL_DURATION, c.COL_TARGET)).apply {
@@ -82,6 +93,8 @@ class FakeNixProvider : ContentProvider() {
     companion object {
         /** Heure figée des captures (lundi 30 novembre 2026, 20 h 41). */
         var NOW = 1_796_067_660_000L
+        /** Version du contrat annoncée (2 : NixTV sans la rangée des dernières chaînes). */
+        @Volatile var VERSION = 3
         const val PREVIEW_OK = "http://127.0.0.1:8765/apercu/100?jeton=essai"
 
         val CHANNELS = listOf(
@@ -91,6 +104,11 @@ class FakeNixProvider : ContentProvider() {
             listOf("Info 24", "Le journal du soir", "Toute l’actualité de la journée.", "Météo"),
             listOf("Découverte", "Océans secrets", "Plongée dans les grands fonds.", "Planète sauvage"),
             listOf("Jeunesse", "Les Explorateurs", "Dessin animé.", "Le Petit Atelier"),
+        )
+        /** Dernières chaînes regardées (hors favorites). */
+        val RECENT = listOf(
+            listOf("Musique Live", "Concert au Zénith", "Clips"),
+            listOf("Histoire", "Les Grandes Batailles", "Le Dossier"),
         )
         val MOVIES = listOf(
             listOf("film", "Nuit Polaire", "", "Une station isolée, une tempête, un secret."),
@@ -110,7 +128,7 @@ class FakeNixProvider : ContentProvider() {
             p.color = COLORS[i % COLORS.size]
             c.drawRoundRect(8f, 14f, 232f, 106f, 46f, 46f, p)
             p.color = Color.WHITE; p.textSize = 54f; p.isFakeBoldText = true; p.textAlign = Paint.Align.CENTER
-            val name = CHANNELS[i % CHANNELS.size][0]
+            val name = if (i >= 100) RECENT[(i - 100) % RECENT.size][0] else CHANNELS[i % CHANNELS.size][0]
             val sigle = name.split(' ').joinToString("") { it.take(1) }.take(3).let { if (it.length == 1) name.take(3) else it }
             c.drawText(sigle.uppercase(), 120f, 79f, p)
             return b

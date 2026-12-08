@@ -1,10 +1,11 @@
-# Contrat NixTV ↔ NixTV Home (version 2.1)
+# Contrat NixTV ↔ NixTV Home (version 3)
 
 NixTV Home (`tv.nixtv.launcher`) affiche en haut de l’accueil des rangées fournies par NixTV
 (`tv.nextv.app`) :
 
 - **Chaînes favorites** : logo, programme en cours, horaires, barre d’avancement ;
 - **En direct** : matchs en cours ou à venir ;
+- **Dernières chaînes** (version 3) : chaînes regardées dernièrement, hors favorites ;
 - **Reprendre** : films et épisodes commencés, avec l’affiche et l’avancement.
 
 Le lanceur lit ces rangées dans un **ContentProvider exporté en lecture seule** que NixTV doit
@@ -25,9 +26,10 @@ contenant `username=`, `password=`, `pass=` ou `token=`.
 
 | Adresse | Contenu |
 |---|---|
-| `content://tv.nextv.app.launcher/info` | 1 ligne : `version` (= 2 avec l’aperçu vidéo, 1 sinon). Facultative. |
+| `content://tv.nextv.app.launcher/info` | 1 ligne : `version` (= 3 avec les dernières chaînes, 2 avec l’aperçu vidéo, 1 sinon). Facultative. |
 | `content://tv.nextv.app.launcher/channels` | chaînes favorites (20 au plus) |
 | `content://tv.nextv.app.launcher/live` | matchs en direct ou à venir (20 au plus) |
+| `content://tv.nextv.app.launcher/recent` | v3 : chaînes regardées dernièrement, la plus récente d’abord, sans les favorites (10 au plus) |
 | `content://tv.nextv.app.launcher/resume` | films / épisodes commencés (20 au plus) |
 | `content://tv.nextv.app.launcher/image/…` | images servies par `openFile` (logos, affiches) |
 
@@ -66,7 +68,7 @@ NixTV appelle :
 context.contentResolver.notifyChange(Uri.parse("content://tv.nextv.app.launcher"), null)
 ```
 
-Le lanceur regroupe les notifications rapprochées (400 ms) et relit les trois rangées. Il n’écoute
+Le lanceur regroupe les notifications rapprochées (400 ms) et relit les rangées. Il n’écoute
 que quand l’accueil est affiché, et relit tout à chaque retour sur l’accueil. L’avancement des
 programmes est recalculé chaque minute sans relire NixTV ; à la fin d’un programme ou d’un match
 affiché (`end_ms` passé), le lanceur relit lui-même NixTV (depuis NixTV Home 1.0.12). NixTV n’a
@@ -84,9 +86,16 @@ Un clic sur une carte lance l’activité de lancement TV de `tv.nextv.app`, ave
 | `nixtv_ouvrir_id` | la valeur de `target` |
 | `nixtv_depuis` | `tv.nixtv.launcher` |
 
-NixTV doit lire ces extras dans `onCreate` **et** dans `onNewIntent`, de la même façon que
-`nixtv_analyse` (`AppContainer.analysisCommand` / `NexTvNavHost`). Il ouvre alors directement le
-lecteur sur la chaîne, ou reprend le film à sa position.
+NixTV doit lire ces extras dans `onCreate` **et** dans `onNewIntent` (`LauncherOpen`,
+`AppContainer.launcherOpen` / `NexTvNavHost`). Il ouvre alors directement le lecteur sur la
+chaîne, ou reprend le film à sa position.
+
+Depuis NixTV 3.0.56 (version 3), le lecteur ouvert ainsi se comporte comme s’il avait été ouvert
+dans NixTV : sur un direct, **Retour** ouvre le menu des chaînes (puis le referme), un appui long
+sur Retour mène à l’accueil de NixTV ; un film revient à l’accueil de NixTV. On reste dans
+NixTV : seule la touche Accueil ramène au lanceur. Un lecteur resté ouvert derrière (touche
+Accueil pendant un direct) ne bloque ni les aperçus ni les rangées : NixTV rend la connexion d’un
+direct dès qu’il passe en arrière-plan.
 
 ## Exemple de fournisseur côté NexTV
 
@@ -165,8 +174,13 @@ Chaque télé a son propre abonnement : l’aperçu est donc utile et **activé 
   l’adresse du fournisseur. Le lanceur refuse toute autre adresse (autre hôte, https, `user:mdp@`,
   port absent) et n’autorise le HTTP en clair que vers `127.0.0.1` et `localhost`.
 - Quand une chaîne favorite reste sélectionnée **1,5 s**, le lanceur lit cette adresse avec le
-  lecteur natif d’Android (MediaPlayer dans une TextureView), **sans le son**, dans la grande zone du
-  haut. L’image apparaît en fondu, sous les mêmes dégradés que la grande image.
+  lecteur natif d’Android (MediaPlayer dans une TextureView) dans la grande zone du haut. L’image
+  apparaît en fondu, sous les mêmes dégradés que la grande image.
+- **Son** (NixTV Home 1.0.20) : muet jusqu’à la première image, puis le son monte en douceur
+  (0,8 s). Le lanceur demande le son à Android (focus audio passager) : une autre appli qui le
+  reprend le coupe ou le baisse, et il est rendu à l’arrêt de l’aperçu. Paramètres → NixTV →
+  « Son de l’aperçu » pour le couper. Une fenêtre par-dessus l’accueil (Alexa, écran de veille,
+  panneau de la télé) arrête l’aperçu ; il reprend au retour.
 - **Arrêt immédiat et libération du lecteur** quand la sélection change de carte, quand une carte est
   ouverte (avant de lancer NixTV : la connexion est libre), quand un menu s’ouvre ou quand l’accueil
   n’est plus affiché. Une même chaîne redonnée par NixTV avec un nouveau jeton ne relance pas la
@@ -190,3 +204,13 @@ d'aperçu de NixTV** :
   **8 s**, l'aperçu est abandonné sans message ;
 - si le service n'existe pas (NixTV en contrat v2), le lanceur tente la lecture directe comme
   avant.
+
+## Version 3 : dernières chaînes (NixTV 3.0.56, NixTV Home 1.0.20)
+
+- `content://tv.nextv.app.launcher/recent` : chaînes regardées dernièrement dans NixTV, la plus
+  récente d’abord, **sans les favorites** (déjà dans leur rangée), 10 au plus. Mêmes colonnes que
+  `channels` (programme en cours, suivant, logo, horaires, `preview`).
+- `info` donne `version` = 3. Le lanceur ne demande `recent` qu’à un NixTV en version 3 ; une
+  chaîne qui serait aussi dans `channels` n’est montrée qu’une fois (dans les favorites).
+- La rangée « Dernières chaînes » se place entre « En direct » et « Reprendre » ; Paramètres →
+  NixTV → « Rangée Dernières chaînes » pour la masquer.

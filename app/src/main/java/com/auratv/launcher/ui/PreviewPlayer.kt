@@ -7,7 +7,6 @@ import android.content.ServiceConnection
 import android.graphics.Matrix
 import android.os.IBinder
 import android.graphics.SurfaceTexture
-import android.media.AudioManager
 import android.media.MediaPlayer
 import android.util.Log
 import android.view.Surface
@@ -17,9 +16,11 @@ import com.auratv.launcher.util.Bg
 /**
  * Aperçu vidéo d'une chaîne dans le grand bandeau (contrat NixTV v2).
  *
- * Un seul MediaPlayer natif, sans le son, dans une TextureView (elle peut se fondre et passer sous
- * les dégradés, contrairement à une SurfaceView). Le lecteur est libéré dès que l'aperçu s'arrête :
- * rien ne reste en mémoire ni connecté. L'image n'apparaît qu'au premier rendu, en fondu.
+ * Un seul MediaPlayer natif dans une TextureView (elle peut se fondre et passer sous les dégradés,
+ * contrairement à une SurfaceView). Le lecteur est libéré dès que l'aperçu s'arrête : rien ne
+ * reste en mémoire ni connecté. L'image n'apparaît qu'au premier rendu, en fondu, et le son
+ * (réglage « Son de l'aperçu », [withSound]) arrive avec elle, en fondu lui aussi : jamais de son
+ * sur un écran encore vide (voir [PreviewSound]).
  *
  * Contrat v2.1 : avant de lire, le lanceur se lie au service d'aperçu de NixTV
  * (`tv.nextv.app.PREVIEW`). Sans ce lien, Android 15 gèle NixTV dès qu'il passe en arrière-plan
@@ -39,6 +40,11 @@ class PreviewPlayer(private val view: TextureView) : TextureView.SurfaceTextureL
     var onShown: (() -> Unit)? = null
     /** Rond de chargement : true pendant la mise en route, false dès l'image ou l'arrêt. */
     var onLoading: ((Boolean) -> Unit)? = null
+    /** Aperçu avec le son (lu à la première image et par [soundChanged]). */
+    var withSound: () -> Boolean = { false }
+    private val sound = PreviewSound(view.context.applicationContext) { v -> player?.setVolume(v, v) }
+    /** La première image est affichée (le son peut venir). */
+    private var shown = false
 
     private val ctx: Context = view.context.applicationContext
     private var bound = false
@@ -69,6 +75,8 @@ class PreviewPlayer(private val view: TextureView) : TextureView.SurfaceTextureL
 
     val isPlaying get() = player != null
     val currentUrl get() = url
+    /** Le lecteur natif en cours (tests). */
+    internal val mediaPlayer: MediaPlayer? get() = player
 
     fun start(u: String) {
         if (u == url && (player != null || bound)) return
@@ -88,25 +96,27 @@ class PreviewPlayer(private val view: TextureView) : TextureView.SurfaceTextureL
         }
     }
 
-    private fun open() {
+    private fun open(st: SurfaceTexture? = view.surfaceTexture) {
         val u = url ?: return
-        val st = view.surfaceTexture ?: return
+        if (st == null) return
         val s = Surface(st).also { surface = it }
         val mp = MediaPlayer()
         player = mp
         try {
             mp.setSurface(s)
-            @Suppress("DEPRECATION") mp.setAudioStreamType(AudioManager.STREAM_MUSIC)
-            mp.setVolume(0f, 0f)
+            mp.setAudioAttributes(PreviewSound.ATTRIBUTES)
+            mp.setVolume(0f, 0f) // le son vient avec l'image (PreviewSound)
             mp.isLooping = false
             mp.setOnPreparedListener { if (player === it) { it.setVolume(0f, 0f); it.start() } }
             mp.setOnVideoSizeChangedListener { _, w, h -> videoW = w; videoH = h; fit() }
             mp.setOnInfoListener { p, what, _ ->
                 if (p === player && what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
                     Bg.main.removeCallbacks(timeout)
+                    shown = true
                     onLoading?.invoke(false)
                     onShown?.invoke()
                     view.animate().alpha(1f).setDuration(Style.dur(500)).setInterpolator(Style.easeOut).start()
+                    if (withSound()) sound.start()
                 }
                 false
             }
@@ -124,10 +134,21 @@ class PreviewPlayer(private val view: TextureView) : TextureView.SurfaceTextureL
         }
     }
 
-    /** Arrêt immédiat : l'image disparaît, le lecteur et la connexion sont libérés. */
+    /** Réglage « Son de l'aperçu » changé pendant un aperçu : le son vient ou se coupe tout de suite. */
+    fun soundChanged() {
+        if (player == null || !shown) return
+        if (withSound()) sound.start() else sound.stop()
+    }
+
+    /** Le son de l'aperçu est en train de jouer (tests). */
+    val isAudible get() = player != null && sound.audible
+
+    /** Arrêt immédiat : l'image et le son disparaissent, le lecteur et la connexion sont libérés. */
     fun stop() {
         url = null
         ready = false
+        shown = false
+        sound.stop() // avant de libérer le lecteur : le son se tait et l'autre appli retrouve le sien
         Bg.main.removeCallbacks(timeout)
         onLoading?.invoke(false)
         if (bound) { bound = false; try { ctx.unbindService(connection) } catch (_: Exception) {} }
@@ -151,7 +172,7 @@ class PreviewPlayer(private val view: TextureView) : TextureView.SurfaceTextureL
         view.setTransform(Matrix().apply { setScale(sx, sy, vw / 2, vh / 2) })
     }
 
-    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { if (url != null && ready && player == null) open() }
+    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { if (url != null && ready && player == null) open(st) }
     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = fit()
     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { stop(); return true }
     override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
