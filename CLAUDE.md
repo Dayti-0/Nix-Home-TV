@@ -16,6 +16,10 @@ Toute version publiée s’installe d’elle-même sur les télés au démarrage
 
 Ne pas les remettre ni les proposer : mode enfants, raccourcis et redirections de boutons de la télécommande.
 
+## Écran d’accueil par le débogage USB (1.0.22)
+
+`adb/AdbClient` parle au `adbd` de la télé (127.0.0.1:5555, clé RSA dans `noBackupFilesDir/adb`, même format que `adb keygen`) ; `redirect/HomeTakeover` fait `cmd package set-home-activity`, puis met en pause (`pm disable-user --user 0`) l’accueil prioritaire qui passe encore devant, jamais les réglages ni le Play Store (`NEVER_PAUSE`), et remet tout si ça ne suffit pas. Ce qui est mis en pause est noté (`Prefs.pausedHomes`) pour « Remettre l’accueil de la télé ». Jamais rien de désinstallé ni d’effacé. Débogage sans fil avec association (TLS, Android 11+) : non géré. Essais : `AdbClientTest`, `HomeTakeoverTest`, `HomeTakeoverUiTest` (fausse télé).
+
 ## Google Play Protect
 
 Depuis la 1.0.21 : ne jamais déclarer de service d’accessibilité (`BIND_ACCESSIBILITY_SERVICE`), d’écoute des notifications (`BIND_NOTIFICATION_LISTENER_SERVICE`) ni de lecture des SMS. Sur les télés avec Google Play, Play Protect bloque alors l’installation hors du Play Store (« Appli bloquée pour protéger votre appareil… données sensibles »). Le « Mode instantané » de la Fire TV a été retiré pour cette raison.

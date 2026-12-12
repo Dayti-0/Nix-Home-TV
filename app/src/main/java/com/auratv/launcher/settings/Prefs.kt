@@ -92,6 +92,22 @@ class Prefs(context: Context) {
     /** The first-start "Faire de NixTV Home l’écran d’accueil" prompt was answered (or dismissed) once. */
     var homePromptAnswered by bool("home_prompt_answered", false)
 
+    /**
+     * La proposition « sans ordinateur » (débogage USB, 1.0.22) a été vue une fois au démarrage. Propre à la télé :
+     * pas dans la sauvegarde.
+     */
+    var homePromptAdbOffered: Boolean
+        get() = sp.getBoolean("home_prompt_adb_offered", false)
+        set(v) { sp.edit().putBoolean("home_prompt_adb_offered", v).apply() }
+
+    /**
+     * Accueils de la télé mis en pause par NixTV Home (par le débogage USB) : à rallumer pour revenir en arrière.
+     * Propre à la télé : pas dans la sauvegarde.
+     */
+    var pausedHomes: List<String>
+        get() = sp.getString("paused_homes", "").orEmpty().split('\n').filter { it.isNotEmpty() }
+        set(v) { sp.edit().putString("paused_homes", v.distinct().joinToString("\n")).apply() }
+
     /** Mise à jour automatique depuis GitHub (au démarrage de la télé, puis toutes les 6 h). */
     var autoUpdate by bool("auto_update", true)
     var updateCheckedAt by long("update_checked_at", 0L)

@@ -1,0 +1,194 @@
+package com.auratv.launcher.adb
+
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.DataInputStream
+import java.math.BigInteger
+import java.net.ServerSocket
+import java.security.KeyFactory
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.security.interfaces.RSAPrivateCrtKey
+import java.security.spec.RSAPublicKeySpec
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * Le client adb de NixTV Home face à une fausse télé : signature du jeton, envoi de la clé quand elle n'est pas connue
+ * (question « Autoriser le débogage USB ? »), commandes du shell, et chaque façon d'échouer.
+ */
+class AdbClientTest {
+    private val key = AdbKey.of(KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair().private as RSAPrivateCrtKey)
+    private val server = ServerSocket(0)
+    private val commands = CopyOnWriteArrayList<String>()
+
+    @After fun stop() { server.close() }
+
+    private fun Int.le() = ByteArray(4) { i -> (this ushr (8 * i)).toByte() }
+
+    /** Clé publique lue au format d'Android, comme le fait adbd. */
+    private fun parseAndroidKey(text: ByteArray): Pair<BigInteger, BigInteger> {
+        val s = String(text, Charsets.UTF_8).trimEnd('\u0000')
+        val raw = java.util.Base64.getDecoder().decode(s.substringBefore(' '))
+        assertEquals(524, raw.size)
+        fun int(at: Int) = (0 until 4).fold(0L) { acc, i -> acc or ((raw[at + i].toLong() and 0xff) shl (8 * i)) }
+        assertEquals(64L, int(0))
+        val n = BigInteger(1, raw.copyOfRange(8, 264).reversedArray())
+        val rr = BigInteger(1, raw.copyOfRange(264, 520).reversedArray())
+        val n0inv = int(4)
+        // n0inv = -1/n mod 2^32, rr = 2^4096 mod n : ce que vérifie adbd (mincrypt).
+        assertEquals(BigInteger.ONE.shiftLeft(32).subtract(BigInteger.ONE), BigInteger.valueOf(n0inv).multiply(n).mod(BigInteger.ONE.shiftLeft(32)))
+        assertEquals(BigInteger.ONE.shiftLeft(4096).mod(n), rr)
+        assertEquals("NixTV Home", s.substringAfter(' '))
+        return n to BigInteger.valueOf(int(520))
+    }
+
+    private fun verifies(n: BigInteger, e: BigInteger, token: ByteArray, signature: ByteArray): Boolean {
+        val pub = KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(n, e))
+        val prefix = byteArrayOf(0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e, 0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14)
+        return Signature.getInstance("NONEwithRSA").run { initVerify(pub); update(prefix + token); verify(signature) }
+    }
+
+    /**
+     * Fausse télé : [known] clés déjà autorisées ; [accept] réponse à la question ; [tls] demande le chiffrement.
+     */
+    private fun fakeTv(known: MutableList<BigInteger>, accept: Boolean = true, tls: Boolean = false, answer: (String) -> String = { "" }) {
+        Thread {
+            runCatching {
+                server.accept().use { s ->
+                    val input = DataInputStream(s.getInputStream())
+                    val out = s.getOutputStream()
+                    fun send(m: AdbMessage) { out.write(m.encode()); out.flush() }
+                    val cnxn = AdbMessage.read(input)
+                    assertEquals(AdbMessage.CNXN, cnxn.command)
+                    if (tls) { send(AdbMessage(AdbMessage.STLS, 0x01000000, 0)); return@use }
+                    var token = ByteArray(20) { (it * 7).toByte() }
+                    send(AdbMessage(AdbMessage.AUTH, AdbMessage.AUTH_TOKEN, 0, token))
+                    while (true) {
+                        val m = AdbMessage.read(input)
+                        assertEquals(AdbMessage.AUTH, m.command)
+                        if (m.arg0 == AdbMessage.AUTH_SIGNATURE) {
+                            if (known.any { verifies(it, BigInteger.valueOf(65537), token, m.data) }) break
+                            token = ByteArray(20) { (it * 13 + 1).toByte() }
+                            send(AdbMessage(AdbMessage.AUTH, AdbMessage.AUTH_TOKEN, 0, token))
+                        } else {
+                            assertEquals(AdbMessage.AUTH_RSAPUBLICKEY, m.arg0)
+                            val (n, _) = parseAndroidKey(m.data)
+                            if (!accept) return@use // la télé ferme la connexion
+                            known += n
+                            break
+                        }
+                    }
+                    send(AdbMessage(AdbMessage.CNXN, AdbMessage.VERSION, 4096, "device::\u0000".toByteArray()))
+                    var remote = 100
+                    while (true) {
+                        val m = runCatching { AdbMessage.read(input) }.getOrNull() ?: break
+                        if (m.command != AdbMessage.OPEN) continue
+                        val cmd = String(m.data, Charsets.UTF_8).trimEnd('\u0000').removePrefix("shell:")
+                        commands += cmd
+                        val id = remote++
+                        send(AdbMessage(AdbMessage.OKAY, id, m.arg0))
+                        val real = cmd.substringBefore("; echo NIXTV_FIN:")
+                        val text = answer(real)
+                        // Sortie en deux morceaux, comme une vraie télé peut le faire.
+                        val bytes = (text + "\nNIXTV_FIN:" + (if (text.startsWith("Error")) 1 else 0) + "\n").toByteArray()
+                        for (part in listOf(bytes.copyOfRange(0, bytes.size / 2), bytes.copyOfRange(bytes.size / 2, bytes.size))) {
+                            send(AdbMessage(AdbMessage.WRTE, id, m.arg0, part))
+                            val ok = AdbMessage.read(input)
+                            assertEquals(AdbMessage.OKAY, ok.command)
+                        }
+                        send(AdbMessage(AdbMessage.CLSE, id, m.arg0))
+                        assertEquals(AdbMessage.CLSE, AdbMessage.read(input).command)
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun client(authTimeoutMs: Int = 5_000) = AdbClient(key, port = server.localPort, authTimeoutMs = authTimeoutMs)
+
+    @Test fun anUnknownKeyIsSentForTheTvToAskThenCommandsRun() {
+        val known = CopyOnWriteArrayList<BigInteger>()
+        fakeTv(known) { cmd -> if (cmd.startsWith("cmd package set-home-activity")) "Success" else "Error: inconnu" }
+        var asked = false
+        client().use { c ->
+            c.connect { asked = true }
+            assertTrue("la télé a posé la question", asked)
+            val r = c.shell("cmd package set-home-activity tv.nixtv.launcher/com.auratv.launcher.ui.MainActivity")
+            assertEquals("Success", r.output)
+            assertEquals(0, r.exitCode)
+            val bad = c.shell("pm nimporte")
+            assertEquals(1, bad.exitCode)
+        }
+        assertEquals(key.modulus, known.single())
+        assertEquals(listOf("cmd package set-home-activity tv.nixtv.launcher/com.auratv.launcher.ui.MainActivity", "pm nimporte"),
+            commands.map { it.substringBefore("; echo NIXTV_FIN:") })
+    }
+
+    @Test fun aKnownKeyConnectsWithoutAsking() {
+        fakeTv(CopyOnWriteArrayList(listOf(key.modulus)))
+        var asked = false
+        client().use { c -> c.connect { asked = true } }
+        assertTrue("pas de question pour une clé déjà autorisée", !asked)
+    }
+
+    @Test fun aRefusedQuestionIsReported() {
+        fakeTv(CopyOnWriteArrayList(), accept = false)
+        try {
+            client().use { it.connect() }
+            fail("connexion acceptée")
+        } catch (e: AdbClient.Failure) {
+            assertEquals(AdbClient.Reason.NOT_AUTHORIZED, e.reason)
+        }
+    }
+
+    @Test fun debuggingOffMeansNothingListens() {
+        val port = server.localPort
+        server.close()
+        try {
+            AdbClient(key, port = port).use { it.connect() }
+            fail("connexion acceptée")
+        } catch (e: AdbClient.Failure) {
+            assertEquals(AdbClient.Reason.NOT_ENABLED, e.reason)
+        }
+    }
+
+    @Test fun anEncryptedOnlyTvIsReported() {
+        fakeTv(CopyOnWriteArrayList(), tls = true)
+        try {
+            client().use { it.connect() }
+            fail("connexion acceptée")
+        } catch (e: AdbClient.Failure) {
+            assertEquals(AdbClient.Reason.TLS_REQUIRED, e.reason)
+        }
+    }
+
+    @Test fun messagesAndBase64MatchTheReferences() {
+        val m = AdbMessage(AdbMessage.CNXN, AdbMessage.VERSION, 4096, "host::\u0000".toByteArray())
+        val back = AdbMessage.read(DataInputStream(m.encode().inputStream()))
+        assertEquals(AdbMessage.CNXN, back.command)
+        assertArrayEquals("host::\u0000".toByteArray(), back.data)
+        // En-tête : « CNXN » en petit-boutiste, magie = commande inversée.
+        assertArrayEquals("CNXN".toByteArray(), m.encode().copyOfRange(0, 4))
+        assertArrayEquals(AdbMessage.CNXN.inv().le(), m.encode().copyOfRange(20, 24))
+        for (size in 0..10) {
+            val data = ByteArray(size) { (it * 37 + 5).toByte() }
+            assertEquals(java.util.Base64.getEncoder().encodeToString(data), Base64.encode(data))
+        }
+    }
+
+    @Test fun theKeyIsKeptBetweenStarts() {
+        val file = java.io.File.createTempFile("adb", ".key").apply { delete() }
+        try {
+            val first = AdbKey.loadOrCreate(file)
+            val second = AdbKey.loadOrCreate(file)
+            assertEquals(first.modulus, second.modulus)
+            assertEquals(2048, first.modulus.bitLength())
+        } finally {
+            file.delete()
+        }
+    }
+}

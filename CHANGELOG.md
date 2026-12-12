@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.22 — Écran d’accueil sans ordinateur (2026-12-12)
+
+Code de version 122. Contrat NixTV inchangé (version 3).
+
+- **NixTV Home devient l’écran d’accueil sans ordinateur**, même sur les télés où l’accueil de Google passe devant tout (Mi Box, Google TV, Android TV) : il suffit d’activer le « Débogage USB » de la télé, puis de choisir « Continuer ». NixTV Home se connecte au débogage de sa propre télé et fait ce que faisait la commande depuis un ordinateur. La télé demande une fois « Autoriser le débogage USB ? » : cochez « Toujours autoriser », puis OK. Les étapes pour activer le débogage s’affichent selon ce qui est déjà fait, avec un bouton qui ouvre les réglages de la télé.
+- L’accueil de Google est **mis en pause, pas supprimé** : Paramètres → Système → « Remettre l’accueil de la télé » le rallume (débogage USB rallumé pour l’occasion). Les réglages de la télé et le Play Store ne sont jamais touchés. Si la télé refuse, rien n’est changé.
+- Une fois fait, le débogage USB peut être coupé.
+- Les télés qui n’avaient vu que les commandes pour ordinateur se voient reproposer une fois, au démarrage, la nouvelle façon de faire.
+- Les télés qui n’acceptent que le « débogage sans fil » avec association (certaines en Android 11 et plus) gardent les commandes pour ordinateur.
+
 ## 1.0.21 — Plus de blocage par Google Play Protect (2026-12-12)
 
 Code de version 121. Contrat NixTV inchangé (version 3).

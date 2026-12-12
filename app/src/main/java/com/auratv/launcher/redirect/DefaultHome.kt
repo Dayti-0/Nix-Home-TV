@@ -43,6 +43,45 @@ object DefaultHome {
         ctx.packageManager.resolveActivity(i, 0) != null
     } catch (_: Exception) { false }
 
+    /**
+     * [pkg] est un accueil qui passe devant les autres : un accueil de Google connu, ou une appli dont le filtre Accueil
+     * a une priorité élevée (seules les applis du système peuvent s'en servir). Lui seul peut être mis en pause.
+     */
+    fun isPriorityHome(ctx: Context, pkg: String?): Boolean {
+        if (pkg == null || pkg == ctx.packageName || DefaultHomePolicy.isChooser(pkg)) return false
+        if (pkg in HomeTakeover.KNOWN_TV_HOMES) return true
+        return try {
+            ctx.packageManager.queryIntentActivities(homeIntent(), PackageManager.MATCH_DEFAULT_ONLY)
+                .any { it.activityInfo?.packageName == pkg && it.priority > 0 }
+        } catch (_: Exception) { false }
+    }
+
+    /** « Débogage USB » activé dans les options pour les développeurs (lisible par toutes les applis). */
+    fun debuggingEnabled(ctx: Context): Boolean =
+        try { Settings.Global.getInt(ctx.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1 } catch (_: Exception) { false }
+
+    /** Options pour les développeurs déjà débloquées (7 appuis sur « Build »). */
+    fun developerOptionsEnabled(ctx: Context): Boolean = try {
+        Settings.Global.getInt(ctx.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+    } catch (_: Exception) { false }
+
+    /** Page des réglages où activer le débogage : options pour les développeurs, sinon « À propos », sinon l'accueil des réglages. */
+    fun debuggingSettingsAction(ctx: Context): String = when {
+        developerOptionsEnabled(ctx) && resolves(ctx, Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) ->
+            Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS
+        resolves(ctx, Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) -> Settings.ACTION_DEVICE_INFO_SETTINGS
+        else -> Settings.ACTION_SETTINGS
+    }
+
+    /** Remplacement de l'accueil par le débogage ([shell] : une commande sur la télé). */
+    fun takeover(ctx: Context, shell: (String) -> HomeTakeover.Shell) = HomeTakeover(
+        ourPackage = ctx.packageName,
+        ourActivity = "${ctx.packageName}/${com.auratv.launcher.ui.MainActivity::class.java.name}",
+        shell = shell,
+        currentHome = { resolvedHomePackage(ctx) },
+        canPause = { isPriorityHome(ctx, it) },
+    )
+
     fun route(ctx: Context): DefaultHomePolicy.Route {
         val resolved = resolvedHomePackage(ctx)
         return DefaultHomePolicy.route(
@@ -52,6 +91,7 @@ object DefaultHome {
             roleHeld = roleHeld(ctx),
             homeSettingsAvailable = resolves(ctx, Intent(Settings.ACTION_HOME_SETTINGS)),
             chooserWouldShow = DefaultHomePolicy.isChooser(resolved),
+            priorityHomeWins = isPriorityHome(ctx, resolved),
         )
     }
 
@@ -86,9 +126,12 @@ object DefaultHomePolicy {
         /** Fire OS: no default Home is possible; Aura's own Home button redirect instead. */
         FIRE_TV,
         /**
-         * Nothing on the TV itself works, typically because Google's stock TV launcher declares a
-         * priority-2 Home filter that always wins. Only adb from a computer can change it.
+         * Google's TV launcher declares a priority-2 Home filter that always wins (Mi Box S, Android TV,
+         * Google TV): nothing in the TV's settings can change it. NixTV Home does it itself through the
+         * TV's USB debugging ([HomeTakeover]), as adb from a computer would.
          */
+        ADB,
+        /** Even that failed: only adb from a computer is left (shown after an [ADB] failure). */
         COMPUTER,
     }
 
@@ -96,19 +139,26 @@ object DefaultHomePolicy {
     fun isChooser(resolvedPackage: String?) = resolvedPackage == "android"
 
     fun route(auraIsHome: Boolean, fireOs: Boolean, roleAvailable: Boolean, roleHeld: Boolean,
-              homeSettingsAvailable: Boolean, chooserWouldShow: Boolean): Route = when {
+              homeSettingsAvailable: Boolean, chooserWouldShow: Boolean, priorityHomeWins: Boolean = false): Route = when {
         auraIsHome -> Route.ALREADY_HOME
         fireOs -> Route.FIRE_TV
         // The role is already ours, yet Home opens the TV's own launcher: asking again can't help.
-        roleHeld -> Route.COMPUTER
+        roleHeld -> Route.ADB
+        // Google's launcher wins whatever the TV's settings say (the role, a Home settings page).
+        priorityHomeWins -> Route.ADB
         roleAvailable -> Route.ROLE
         homeSettingsAvailable -> Route.HOME_SETTINGS
         chooserWouldShow -> Route.CHOOSER
-        else -> Route.COMPUTER
+        else -> Route.ADB
     }
 
-    /** The first-start prompt shows until answered once, and never when Aura is already Home. */
-    fun shouldPromptOnStart(answered: Boolean, route: Route) = !answered && route != Route.ALREADY_HOME
+    /**
+     * The first-start prompt shows until answered once, and never when Aura is already Home. The
+     * debugging way ([Route.ADB], 1.0.22) is offered once more to TVs that had only seen the computer
+     * steps ([adbOffered] false).
+     */
+    fun shouldPromptOnStart(answered: Boolean, route: Route, adbOffered: Boolean = true) =
+        route != Route.ALREADY_HOME && (!answered || (route == Route.ADB && !adbOffered))
 
     const val COMPUTER_STEPS = "Depuis un ordinateur sur le même Wi-Fi, lancez\u00A0:\n" +
         "tools/aura-setup <tv-ip>:5555 --set-home\n" +
@@ -117,7 +167,28 @@ object DefaultHomePolicy {
 
     class Prompt(val heading: String, val message: String, val goLabel: String?)
 
-    fun prompt(route: Route): Prompt = when (route) {
+    /** Steps to turn on the TV's USB debugging, from where the viewer stands ([developer]: options already unlocked). */
+    fun debuggingSteps(developer: Boolean): String =
+        (if (developer) "" else "• Réglages de la télé → Préférences de l’appareil (ou Système) → À propos\u00A0: " +
+            "appuyez 7 fois sur «\u00A0Build\u00A0», jusqu’à «\u00A0Vous êtes un développeur\u00A0».\n") +
+            "• Préférences de l’appareil (ou Système) → Options pour les développeurs\u00A0: activez «\u00A0Débogage USB\u00A0».\n"
+
+    /** What the TV asks when NixTV Home connects for the first time. */
+    const val AUTHORIZE = "La télé demande «\u00A0Autoriser le débogage USB\u00A0?\u00A0»\u00A0: cochez «\u00A0Toujours autoriser\u00A0», puis choisissez OK."
+
+    /**
+     * [debugging]: USB debugging is already on; [developer]: developer options are unlocked. Only
+     * [Route.ADB] uses them.
+     */
+    fun prompt(route: Route, debugging: Boolean = false, developer: Boolean = false): Prompt = when (route) {
+        Route.ADB -> Prompt("Faire de NixTV Home l’écran d’accueil",
+            "Cette télé garde l’accueil de Google\u00A0: ses réglages ne laissent aucune appli le remplacer. NixTV Home peut le " +
+                "faire lui-même, sans ordinateur, grâce au «\u00A0Débogage USB\u00A0» de la télé.\n\n" +
+                (if (debugging) "Le débogage USB est activé\u00A0: choisissez «\u00A0Continuer\u00A0». $AUTHORIZE"
+                else debuggingSteps(developer) + "• Revenez ici et choisissez «\u00A0Continuer\u00A0». $AUTHORIZE") +
+                "\n\nL’accueil de Google est mis en pause, pas supprimé\u00A0: Paramètres → Système → «\u00A0Remettre l’accueil " +
+                "de la télé\u00A0» le rallume.",
+            "Continuer")
         Route.ROLE -> Prompt("Faire de NixTV Home l’écran d’accueil",
             "NixTV Home s’ouvrira à chaque appui sur la touche Accueil. À l’écran suivant, choisissez NixTV Home, " +
                 "puis Définir par défaut. Vous pourrez revenir en arrière dans les réglages de la télé.", "Faire de NixTV Home mon écran d’accueil")
@@ -132,7 +203,7 @@ object DefaultHomePolicy {
                 "quand vous appuyez sur Accueil\u00A0: activez Paramètres → Système → Touche Accueil dans NixTV Home. Il faut une étape depuis un ordinateur\u00A0:\n" +
                 "tools/aura-setup <tv-ip>:5555 --grant-usage", "Ouvrir les réglages de la touche Accueil")
         Route.COMPUTER -> Prompt("Faire de NixTV Home l’écran d’accueil",
-            "Cette télé garde son propre écran d’accueil et ne laisse pas les applis le changer depuis la télé.\n$COMPUTER_STEPS",
+            "Cette télé garde son propre écran d’accueil et ne laisse pas les applis le changer, même par le débogage.\n$COMPUTER_STEPS",
             null)
         Route.ALREADY_HOME -> Prompt("NixTV Home est votre écran d’accueil", "NixTV Home s’ouvre déjà quand vous appuyez sur Accueil.", null)
     }

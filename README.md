@@ -55,8 +55,11 @@ code Downloader déjà créé reste valable.)
 
 Ensuite :
 
-- **Android TV / LineageOS** : Paramètres → NixTV Home → Système → « Faire de NixTV Home l’écran
-  d’accueil », ou bien `adb shell cmd package set-home-activity tv.nixtv.launcher/com.auratv.launcher.ui.MainActivity`.
+- **Android TV / Google TV / LineageOS** : Paramètres → NixTV Home → Système → « Faire de NixTV Home l’écran
+  d’accueil ». Quand l’accueil de Google passe devant (Mi Box, Google TV), activez le « Débogage USB » de la télé
+  et choisissez « Continuer » : NixTV Home s’en sert lui-même, sans ordinateur (l’accueil de Google est mis en
+  pause, « Remettre l’accueil de la télé » le rallume). Depuis un ordinateur :
+  `adb shell cmd package set-home-activity tv.nixtv.launcher/com.auratv.launcher.ui.MainActivity`.
 - **Fire TV** : Paramètres → Système → Touche Accueil, puis une commande depuis un ordinateur :
   `adb shell appops set tv.nixtv.launcher GET_USAGE_STATS allow`.
 
