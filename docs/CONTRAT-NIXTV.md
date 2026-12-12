@@ -51,12 +51,13 @@ Les autres sont facultatives.
 | `start_ms` / `end_ms` | long | horaires du programme | horaires du match | — |
 | `position_ms` / `duration_ms` | long | — | — | avancement |
 | `target` | texte | `chaine:1234` | `chaine:1234` | `film:987`, `episode:55` |
-| `preview` (v2) | texte | aperçu local `http://127.0.0.1:port/…?jeton` | — | — |
+| `preview` (v2) | texte | aperçu local `http://127.0.0.1:port/…?jeton` | v3.1 : aperçu de la chaîne du match | — |
 
 `image` et `backdrop` contiennent de préférence une adresse
 `content://tv.nextv.app.launcher/image/…` servie par `openFile` à partir du cache d’images de
 NixTV. Depuis NixTV Home 1.0.1, `backdrop` est affichée **nette**, en grand en haut à droite (image
-16:9, idéalement 1280×720 ou plus) ; sans elle, l’image est floutée. Une adresse `https://` publique est aussi acceptée : le lanceur la télécharge et la garde
+16:9, idéalement 1280×720 ou plus) ; sans elle, l’affiche d’un film est floutée (depuis 1.0.25,
+le logo d’une chaîne ou d’un match ne l’est plus : le fond de l’accueil reste). Une adresse `https://` publique est aussi acceptée : le lanceur la télécharge et la garde
 7 jours en cache.
 
 ## Changements
@@ -214,3 +215,11 @@ d'aperçu de NixTV** :
   chaîne qui serait aussi dans `channels` n’est montrée qu’une fois (dans les favorites).
 - La rangée « Dernières chaînes » se place entre « En direct » et « Reprendre » ; Paramètres →
   NixTV → « Rangée Dernières chaînes » pour la masquer.
+
+### Version 3.1 : aperçu des matchs en direct (NixTV 3.0.69, NixTV Home 1.0.25)
+
+- NixTV remplit aussi la colonne `preview` des lignes de `live` : l’aperçu de la chaîne que la carte
+  du match ouvre (sa `target`), même adresse locale et mêmes règles que pour une chaîne favorite.
+- Le lanceur lit l’aperçu d’un **match** resté sélectionné 1,5 s, exactement comme pour une chaîne
+  (son, service d’aperçu, arrêt immédiat). Sans `preview` sur `live` (NixTV avant 3.0.69) : pas
+  d’aperçu sur les matchs, rien d’autre ne change. `info` reste à `version` = 3.

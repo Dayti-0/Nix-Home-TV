@@ -107,30 +107,3 @@ class AppOrderingTest {
         assertNull(AppEntry.parse("garbage"))
     }
 }
-
-class RecentAppsTest {
-    private fun app(pkg: String, lean: Boolean = true) =
-        com.auratv.launcher.apps.AppEntry(pkg, "$pkg.Main", pkg, lean, false, 0, 0)
-
-    @Test fun ranksByLastUsedAndExcludesLaunchers() {
-        val apps = listOf(app("a"), app("b"), app("c"), app("com.spocky.projengmenu"), app("local.firetv.launcherhijack"))
-        val used = mapOf("a" to 10L, "b" to 30L, "c" to 20L, "com.spocky.projengmenu" to 99L,
-            "local.firetv.launcherhijack" to 98L, "not.installed" to 97L)
-        val r = com.auratv.launcher.apps.RecentApps.rank(used, apps, exclude = setOf("com.spocky.projengmenu"), hidden = emptySet(), max = 10)
-        assertEquals(listOf("b", "c", "a"), r.map { it.packageName })
-    }
-
-    @Test fun respectsHiddenAndMax() {
-        val apps = listOf(app("a"), app("b"), app("c"))
-        val used = mapOf("a" to 3L, "b" to 2L, "c" to 1L)
-        val r = com.auratv.launcher.apps.RecentApps.rank(used, apps, emptySet(), hidden = setOf(apps[0].key), max = 1)
-        assertEquals(listOf("b"), r.map { it.packageName })
-    }
-
-    @Test fun historyKeepsMostRecentFirstWithoutDuplicates() {
-        val h = com.auratv.launcher.apps.RecentApps.recordLaunch(listOf("a", "b", "c"), "c")
-        assertEquals(listOf("c", "a", "b"), h)
-        val ranked = com.auratv.launcher.apps.RecentApps.fromHistory(h)
-        assertTrue(ranked["c"]!! > ranked["a"]!! && ranked["a"]!! > ranked["b"]!!)
-    }
-}

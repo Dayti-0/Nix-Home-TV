@@ -61,12 +61,13 @@ class FakeNixProvider : ContentProvider() {
                         (20 + i * 17) * min, (95 + i * 10) * min, "${m[0]}:${500 + i}"))
                 }
             }
+            // NixTV 3.0.69 : aperçu de la chaîne du match, comme pour une chaîne favorite.
             c.PATH_LIVE -> MatrixCursor(arrayOf(c.COL_ID, c.COL_KIND, c.COL_TITLE, c.COL_SUBTITLE, c.COL_NEXT,
-                c.COL_IMAGE, c.COL_START, c.COL_END, c.COL_TARGET)).apply {
+                c.COL_IMAGE, c.COL_START, c.COL_END, c.COL_TARGET, c.COL_PREVIEW)).apply {
                 addRow(arrayOf<Any?>(1L, c.KIND_MATCH, "Lyon – Marseille", "Championnat · 2e mi-temps", "Sport Arena",
-                    img("logo", 2), now - 70 * min, now + 25 * min, "match:1"))
+                    img("logo", 2), now - 70 * min, now + 25 * min, "match:1", PREVIEW_MATCH))
                 addRow(arrayOf<Any?>(2L, c.KIND_MATCH, "Lille – Nantes", "Championnat", "Sport Arena 2",
-                    img("logo", 2), now + 40 * min, now + 150 * min, "match:2"))
+                    img("logo", 2), now + 40 * min, now + 150 * min, "match:2", null))
             }
             else -> null
         }
@@ -96,6 +97,8 @@ class FakeNixProvider : ContentProvider() {
         /** Version du contrat annoncée (2 : NixTV sans la rangée des dernières chaînes). */
         @Volatile var VERSION = 3
         const val PREVIEW_OK = "http://127.0.0.1:8765/apercu/100?jeton=essai"
+        /** Aperçu de la chaîne d'un match en direct (NixTV 3.0.69). */
+        const val PREVIEW_MATCH = "http://127.0.0.1:8765/apercu/102?jeton=essai"
 
         val CHANNELS = listOf(
             listOf("Horizon", "Le Grand Voyage", "Des Alpes au Sahara, un tour du monde en train de nuit.", "Journal de la nuit"),

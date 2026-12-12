@@ -25,7 +25,6 @@ import com.auratv.launcher.AuraApp
 import com.auratv.launcher.apps.AppEntry
 import com.auratv.launcher.apps.AppOrdering
 import com.auratv.launcher.apps.AppRepository
-import com.auratv.launcher.apps.RecentApps
 import com.auratv.launcher.redirect.HomeRedirect
 import com.auratv.launcher.apps.TileCache
 import com.auratv.launcher.settings.Prefs
@@ -57,7 +56,6 @@ class MainActivity : Activity() {
     private lateinit var glowView: GlowBackdrop
     private lateinit var ampm: TextClock
     private lateinit var clockDivider: View
-    private var addCell: TileCell? = null
     private lateinit var clock: TextClock
     private lateinit var date: TextView
     private lateinit var chipApps: ChipButton
@@ -71,9 +69,6 @@ class MainActivity : Activity() {
     private lateinit var favRow: HomeRow
     private lateinit var appsHeader: TextView
     private lateinit var appsRow: HomeRow
-    private lateinit var recentsHeader: TextView
-    private lateinit var recentsRow: HomeRow
-    private var recentEntries: List<AppEntry> = emptyList()
 
     // ---- NixTV : grand fond, bandeau du haut et rangées
     private lateinit var heroBackdrop: HeroBackdrop
@@ -104,7 +99,6 @@ class MainActivity : Activity() {
     private var keyedSinceStart = false
     /** Accueil au premier plan (entre onResume et onPause) : les animations n'ont de sens qu'alors. */
     private var homeResumed = false
-    private var recentsToken = 0
 
     private var consumedAppsKey = KeyEvent.KEYCODE_UNKNOWN
     private val overlays = ArrayList<Overlay>()
@@ -113,8 +107,7 @@ class MainActivity : Activity() {
     private var lastHomeFocus: View? = null
     private val cellCache = HashMap<String, TileCell>()
     private var cellSizeKey = ""
-    private var allAppsCell: TileCell? = null
-    /** All Apps at favourite size, ending the favourites row while there are no recently used apps. */
+    /** « Toutes les applis », au bout de la rangée « Applications » (à la place du « + », 1.0.25). */
     private var favAllAppsCell: TileCell? = null
     private var favEntries: List<AppEntry> = emptyList()
     private var moveKey: String? = null
@@ -134,7 +127,6 @@ class MainActivity : Activity() {
 
     private val appsListener = AppRepository.Listener {
         rebuildHome()
-        refreshRecents()
         nixSource.load() // NixTV installé, mis à jour ou désinstallé
     }
 
@@ -154,9 +146,12 @@ class MainActivity : Activity() {
         // 0.6.2: Home switches to the solid background once (moving wallpapers cost a slow TV chip
         // a quarter of a core); a wallpaper or glow can still be chosen again in Settings.
         com.auratv.launcher.settings.DeviceProfile.applyOnce(this, prefs)
-        if (!prefs.sp.getBoolean("bg_solid_062", false)) {
-            prefs.wallpaperType = Prefs.TYPE_SOLID
-            prefs.sp.edit().putBoolean("bg_solid_062", true).apply()
+        // 1.0.25 (demande du 12/12/2026) : un vrai fond, une photo immobile légèrement floutée, au lieu du fond uni
+        // que la 0.6.2 imposait (et de la couleur de l'appli sélectionnée). Une fois ; un autre fond reste au choix.
+        if (!prefs.sp.getBoolean("bg_photo_125", false)) {
+            prefs.wallpaperType = Prefs.TYPE_IMAGE
+            prefs.wallpaperId = Prefs.DEFAULT_WALLPAPER
+            prefs.sp.edit().putBoolean("bg_photo_125", true).apply()
         }
         resources.configuration.let { builtDensityDpi = it.densityDpi; builtWidthDp = it.screenWidthDp; builtHeightDp = it.screenHeightDp }
 
@@ -244,7 +239,6 @@ class MainActivity : Activity() {
         nixSource.start(nixListener)
         wallpaper.onStart()
         noteUserActivity() // motion runs again for a while whenever Home comes back
-        refreshRecents()
         // Also when the network comes back: a TV that just woke up often connects after Home appears.
         network.start()
         checkForUpdate()
@@ -491,7 +485,7 @@ class MainActivity : Activity() {
             rightMargin = safeH; topMargin = safeV + 8.dp
         })
 
-        // ---- the focused card's name, then the rows (NixTV, Applications, Recently used, Apps) ----
+        // ---- the focused card's name, then the rows (NixTV, Applications, Apps) ----
         // Hauteur libre : toutes les rangées sont mesurées, même celles sous le bas de l'écran
         // (la colonne glisse vers le haut ; sinon les dernières recevaient une hauteur nulle).
         column = object : LinearLayout(this) {
@@ -551,13 +545,6 @@ class MainActivity : Activity() {
             verticalExit = { dir, idx -> rowExit(this, dir, idx) }
             onCellFocused = { idx -> onRowCellFocused(this, idx) }
         }
-        recentsHeader = rowHeader("Utilisées récemment")
-        recentsRow = HomeRow(this).apply {
-            setPadding(safeH, 12.dp, safeH, 6.dp)
-            spacing = 14.dp
-            verticalExit = { dir, idx -> rowExit(this, dir, idx) }
-            onCellFocused = { idx -> onRowCellFocused(this, idx) }
-        }
         appsHeader = rowHeader("Applis")
         appsRow = HomeRow(this).apply {
             setPadding(safeH, 12.dp, safeH, 6.dp)
@@ -572,8 +559,6 @@ class MainActivity : Activity() {
         }
         column.addView(favHeader, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 12.dp })
         column.addView(favRow, LinearLayout.LayoutParams(match(), wrap()))
-        column.addView(recentsHeader, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 22.dp })
-        column.addView(recentsRow, LinearLayout.LayoutParams(match(), wrap()))
         column.addView(appsHeader, LinearLayout.LayoutParams(match(), wrap()).apply { topMargin = 12.dp })
         column.addView(appsRow, LinearLayout.LayoutParams(match(), wrap()))
         homeLayer.addView(column, FrameLayout.LayoutParams(match(), wrap(), Gravity.TOP))
@@ -823,13 +808,10 @@ class MainActivity : Activity() {
         listOf(chipApps, chipWifi, chipSettings).forEach { it.invalidate() }
         appsHeader.setTextColor(Style.withAlpha(t.text, 205))
         for (h in listOf(favHeader, channelsHeader, resumeHeader, liveHeader, lastChannelsHeader)) h.setTextColor(Style.withAlpha(t.text, 205))
-        recentsHeader.setTextColor(Style.withAlpha(t.text, 205))
 
         positionColumn()
         cellCache.values.forEach { it.applyTheme() }
-        allAppsCell?.applyTheme()
         favAllAppsCell?.applyTheme()
-        addCell?.applyTheme()
         if (rebind) { bindRows(); bindNixRows() }
         overlays.forEach { if (it !is SettingsPanel) it.onThemeChanged() }
         (currentFocus as? TileCell)?.let { updateGlow(it) } ?: if (glow && glowColors.isEmpty()) glowView.setGlowColor(neutralGlow(), 0) else Unit
@@ -871,7 +853,7 @@ class MainActivity : Activity() {
         val rh = Style.recentH(prefs.iconSize)
         val sizeKey = "$w:$h:${prefs.showLabels}"
         if (sizeKey != cellSizeKey) {
-            cellCache.clear(); allAppsCell = null; favAllAppsCell = null; addCell = null; cellSizeKey = sizeKey
+            cellCache.clear(); favAllAppsCell = null; cellSizeKey = sizeKey
         }
 
         val used = HashSet<String>()
@@ -883,8 +865,7 @@ class MainActivity : Activity() {
                 (existing.parent as? ViewGroup)?.removeView(existing)
                 return existing
             }
-            val c = if (prefix == "R:") makeCell(e, rw, rh, true, innerLabel = true)
-                else if (inFav) makeCell(e, w, h, false) // the name is the big title above the rows
+            val c = if (inFav) makeCell(e, w, h, false) // the name is the big title above the rows
                 else makeCell(e, rw, rh, true, innerLabel = true)
             c.setOnClickListener { if (moveKey != null) endMove() else launch(e, c.tile) }
             c.setOnLongClickListener { if (moveKey == null) openAppMenu(e, inFav); true }
@@ -893,41 +874,17 @@ class MainActivity : Activity() {
             return c
         }
 
+        // Rangée « Applications » : les favoris, puis « Toutes les applis » (1.0.25 : à la place du « + » ; on épingle
+        // une appli depuis Toutes les applis, OK maintenu ou ≡, ou dans Paramètres → Applis → Favoris). Plus de rangée
+        // « Utilisées récemment » (retirée à la demande de l'utilisateur).
         val favCells = favEntries.map { cellFor(it, true) }.toMutableList()
-        val add = addCell ?: TileCell(this, null, TileView.KIND_ADD).also { c ->
-            c.bindSize(w, h, false)
-            c.setOnClickListener { openOverlay(AllAppsOverlay(this, pickFavorites = true)) }
-            addCell = c
-        }
-        (add.parent as? ViewGroup)?.removeView(add)
-        favCells.add(add)
-
-        // Second row: recently used apps, ending with an "Toutes les applis" card. With no recently used apps
-        // there is no near-empty second row: All Apps ends the favourites row instead.
-        val maxRecents = 7
-        val recents = if (prefs.showRecentsRow) recentEntries.filter { it.key !in hidden }.take(maxRecents) else emptyList()
-        val allCell = allAppsCell ?: TileCell(this, null, TileView.KIND_ALL_APPS).also { c ->
-            c.bindSize(rw, rh, true, innerLabel = true)
-            c.setOnClickListener { openAllApps() }
-            allAppsCell = c
-        }
         val favAll = favAllAppsCell ?: TileCell(this, null, TileView.KIND_ALL_APPS).also { c ->
-            c.bindSize(w, h, false)
+            c.bindSize(w, h, false, innerLabel = true)
             c.setOnClickListener { openAllApps() }
             favAllAppsCell = c
         }
-        (allCell.parent as? ViewGroup)?.removeView(allCell)
         (favAll.parent as? ViewGroup)?.removeView(favAll)
-        if (recents.isEmpty()) {
-            favCells.add(favAll)
-            recentsRow.setCells(emptyList())
-            recentsHeader.visibility = View.GONE
-            recentsRow.visibility = View.GONE
-        } else {
-            recentsRow.setCells(recents.map { cellFor(it, false, "R:") } + allCell)
-            recentsHeader.visibility = View.VISIBLE
-            recentsRow.visibility = View.VISIBLE
-        }
+        favCells.add(favAll)
         favRow.setCells(favCells)
 
         if (prefs.showAppsRow) {
@@ -960,10 +917,10 @@ class MainActivity : Activity() {
         maybeReportFullyDrawn()
     }
 
-    private fun cellKey(c: TileCell): String = c.media?.let { "nix:${it.key}" } ?: c.entry?.key ?: if (c === addCell) "add" else "all"
+    private fun cellKey(c: TileCell): String = c.media?.let { "nix:${it.key}" } ?: c.entry?.key ?: "all"
 
     /** Toutes les rangées, de haut en bas. */
-    private fun allRows(): List<HomeRow> = listOf(channelsRow, liveRow, lastChannelsRow, resumeRow, favRow, recentsRow, appsRow)
+    private fun allRows(): List<HomeRow> = listOf(channelsRow, liveRow, lastChannelsRow, resumeRow, favRow, appsRow)
 
     private fun visibleRows(): List<HomeRow> =
         allRows().filter { it.visibility == View.VISIBLE && it.cellCount > 0 }
@@ -973,7 +930,7 @@ class MainActivity : Activity() {
     /** Le titre au-dessus d'une rangée. */
     private fun rowTop(row: HomeRow): View = when (row) {
         channelsRow -> channelsHeader; liveRow -> liveHeader; lastChannelsRow -> lastChannelsHeader; resumeRow -> resumeHeader
-        favRow -> favHeader; recentsRow -> recentsHeader; else -> appsHeader
+        favRow -> favHeader; else -> appsHeader
     }
 
     /** The card ▲ left for the chips at the top: ▼ from a chip comes back to it. */
@@ -1069,34 +1026,7 @@ class MainActivity : Activity() {
     // =====================================================================
 
     fun launch(e: AppEntry, from: View?) {
-        if (repo.launch(e, from)) {
-            prefs.launchHistory = RecentApps.recordLaunch(prefs.launchHistory, e.packageName)
-            prefs.lastLaunchedKey = e.key
-        }
-    }
-
-    /** Recently used apps: system usage history if granted, else Aura's own launch history. Off the UI thread. */
-    fun refreshRecents() {
-        if (!prefs.showRecentsRow) {
-            if (recentEntries.isNotEmpty()) { recentEntries = emptyList(); bindRows() }
-            return
-        }
-        val token = ++recentsToken
-        val apps = repo.apps
-        val history = prefs.launchHistory
-        val hidden = prefs.hiddenSet()
-        Bg.apps.execute {
-            val system = RecentApps.lastUsedFromSystem(this)
-            val used = if (system.isNotEmpty()) system else RecentApps.fromHistory(history)
-            val ranked = RecentApps.rank(used, apps, RecentApps.homeApps(this) + packageName, hidden, 8)
-            Bg.main.post {
-                if (token != recentsToken || isDestroyed) return@post
-                if (ranked.map { it.key } != recentEntries.map { it.key }) {
-                    recentEntries = ranked
-                    bindRows()
-                }
-            }
-        }
+        if (repo.launch(e, from)) prefs.lastLaunchedKey = e.key
     }
 
     /** Records how long a Home-button redirect took, measured from Amazon Home appearing to Aura's first frame. */

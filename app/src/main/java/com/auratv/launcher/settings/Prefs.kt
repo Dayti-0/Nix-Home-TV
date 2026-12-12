@@ -13,10 +13,10 @@ import kotlin.reflect.KProperty
 class Prefs(context: Context) {
     val sp: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    private val backupTypes = mutableMapOf("bg_solid_062" to "b")
+    private val backupTypes = mutableMapOf("bg_solid_062" to "b", "bg_photo_125" to "b")
 
     // Wallpaper
-    var wallpaperType by str("wp_type", TYPE_SOLID)
+    var wallpaperType by str("wp_type", TYPE_IMAGE)
     var wallpaperId by str("wp_id", DEFAULT_WALLPAPER)
     var videoPath by str("wp_video", "")
     var rotationMinutes by int("wp_rotate_min", 30)
@@ -39,7 +39,10 @@ class Prefs(context: Context) {
     // NixTV
     /** Rangées NixTV (chaînes favorites, Reprendre, matchs) en haut de l'accueil. */
     var nixRows by bool("nix_rows", true)
-    /** Grand fond flouté tiré de l'élément sélectionné. */
+    /**
+     * Grande image de l'élément sélectionné (fond d'un film, image du programme) et aperçu vidéo derrière l'accueil.
+     * Une appli, ou une chaîne sans image, laisse voir le fond choisi (1.0.25 : plus de logo ni de bannière flouté).
+     */
     var heroBackdrop by bool("hero_backdrop", true)
     /** Aperçu vidéo d'une chaîne restée sélectionnée (contrat NixTV v2). */
     var nixPreview by bool("nix_preview", true)
@@ -67,8 +70,6 @@ class Prefs(context: Context) {
     var screensaverFetchedAt by long("ss_fetched_at", 0L)
     var screensaverFetchedSource by int("ss_fetched_source", -1)
     var showAppsRow by bool("apps_row", false)
-    var showRecentsRow by bool("recents_row", true)
-    var launchHistory by list("launch_history")
     /** The app last opened from Aura: Home returns focus to its card (survives Aura being killed). */
     var lastLaunchedKey by str("last_launched", "")
 
@@ -221,9 +222,10 @@ class Prefs(context: Context) {
         const val TYPE_VIDEO = "video"
         /** Ambient glow in the focused app's colour (no wallpaper image at all). */
         const val TYPE_GLOW = "glow"
-        /** One flat colour: nothing to decode, animate or redraw (the default since 0.6.2). */
+        /** One flat colour: nothing to decode, animate or redraw (the default from 0.6.2 to 1.0.24). */
         const val TYPE_SOLID = "solid"
-        const val DEFAULT_WALLPAPER = "asset:lake.jpg"
+        /** Fond de l'accueil depuis 1.0.25 : photo immobile, légèrement floutée (l'aurore, sombre en bas sous les rangées). */
+        const val DEFAULT_WALLPAPER = "asset:aurora.jpg"
         /** This TV's own state: never written to a backup, kept as it is by a restore. */
         private val DEVICE_KEYS = setOf("known_apps", "wp_last_change", "redirect_log", "launch_history", "last_launched",
             "update_checked_at", "update_skip", "profile_applied_v1", "profile_label", "home_step_started",

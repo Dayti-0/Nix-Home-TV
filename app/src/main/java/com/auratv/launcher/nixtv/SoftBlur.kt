@@ -41,14 +41,14 @@ object SoftBlur {
     /** Mean brightness a backdrop may keep: a white banner (YouTube…) must not flood the room with light. */
     const val MAX_MEAN_LUMA = 0.40f
 
-    /** Darkens [px] uniformly, keeping its colours, when its mean luma is above [MAX_MEAN_LUMA]. */
-    fun dimBright(px: IntArray) {
+    /** Darkens [px] uniformly, keeping its colours, when its mean luma is above [max]. */
+    fun dimBright(px: IntArray, max: Float = MAX_MEAN_LUMA) {
         if (px.isEmpty()) return
         var sum = 0.0
         for (c in px) sum += 0.2126 * ((c shr 16) and 255) + 0.7152 * ((c shr 8) and 255) + 0.0722 * (c and 255)
         val mean = (sum / px.size / 255).toFloat()
-        if (mean <= MAX_MEAN_LUMA) return
-        val k = MAX_MEAN_LUMA / mean
+        if (mean <= max) return
+        val k = max / mean
         for (i in px.indices) {
             val c = px[i]
             px[i] = (c and 0xFF000000.toInt()) or ((((c shr 16) and 255) * k).toInt() shl 16) or

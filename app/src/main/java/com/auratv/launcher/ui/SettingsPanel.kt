@@ -52,6 +52,8 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     class Pick(val title: String, val sub: String?, val selected: Boolean,
                val thumb: (((Bitmap?) -> Unit) -> Unit)?, val run: () -> Unit) : Item()
     object ThemeCards : Item()
+    /** Photos du fond de l'accueil (1.0.25). */
+    object WallpaperCards : Item()
     object Swatches : Item()
 
     class Page(val title: String, val build: () -> List<Item>) {
@@ -386,6 +388,14 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                 onThemeChanged()
             }
         }, 116, 70)
+        is WallpaperCards -> cardRow(activity.wallpaper.catalog.all(p.importedWallpapers).map { w ->
+            CardSpec(w.name, selected = p.wallpaperType == Prefs.TYPE_IMAGE && p.wallpaperId == w.id,
+                render = { cb -> activity.loadThumb(w.id, cb) }) {
+                activity.wallpaper.select(w.id)
+                activity.applyAppearance()
+                reload()
+            }
+        }, 116, 65)
         is Swatches -> swatchRow()
     }
 
@@ -478,14 +488,17 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             ThemeCards,
             Section("Couleur d’accent"),
             Swatches,
+            Section("Fond"),
+            WallpaperCards,
+            Choice("Fond", listOf("Photo", "Uni", "Lueur d’ambiance"),
+                { when (p.wallpaperType) { Prefs.TYPE_SOLID -> 1; Prefs.TYPE_GLOW -> 2; else -> 0 } }, {
+                    p.wallpaperType = when (it) { 1 -> Prefs.TYPE_SOLID; 2 -> Prefs.TYPE_GLOW; else -> Prefs.TYPE_IMAGE }
+                    activity.wallpaper.refresh(); activity.applyAppearance(); reload()
+                }, "Photo\u00A0: l’image choisie ci-dessus, légèrement floutée · Uni\u00A0: le plus léger · Lueur\u00A0: la couleur de l’appli sélectionnée"),
             Section("Affichage"),
             Toggle("Afficher l’heure", get = { p.showClock }, set = { p.showClock = it; activity.applyAppearance() }),
             Toggle("Afficher la date", get = { p.showDate }, set = { p.showDate = it; activity.applyAppearance() }),
             Choice("Format de l’heure", listOf("Système", "12 h", "24 h"), { p.clockFormat }, { p.clockFormat = it; activity.applyAppearance() }),
-            Choice("Fond", listOf("Uni", "Lueur d’ambiance"), { if (p.wallpaperType == Prefs.TYPE_GLOW) 1 else 0 }, {
-                p.wallpaperType = if (it == 1) Prefs.TYPE_GLOW else Prefs.TYPE_SOLID
-                activity.wallpaper.refresh(); activity.applyAppearance()
-            }, "Uni est le plus léger\u00A0; la lueur prend la couleur de l’appli sélectionnée"),
         )
     }
 
@@ -535,7 +548,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
     private fun layoutPage() = Page("Disposition") {
         val items = ArrayList<Item>()
         items += Choice("Taille des favoris", Style.SIZE_NAMES, { p.iconSize }, { p.iconSize = it; activity.applyAppearance() })
-        items += Toggle("Rangée Utilisées récemment", get = { p.showRecentsRow }, set = { p.showRecentsRow = it; activity.refreshRecents(); activity.rebuildHome() })
         items += Toggle("Rangée Toutes les applis", "Une rangée de plus avec toutes les autres applis", { p.showAppsRow }, { p.showAppsRow = it; activity.rebuildHome() })
         items += Choice("Animations", listOf("Douces", "Normales", "Rapides", "Désactivées"), { p.uiAnimSpeed }, { p.uiAnimSpeed = it; Style.load(p) })
         items
@@ -548,9 +560,9 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
                 { p.nixRows }, { p.nixRows = it; activity.applyAppearance() }),
             Toggle("Rangée Dernières chaînes", "Les chaînes regardées dernièrement dans NixTV, hors favorites",
                 { p.nixRecentRow }, { p.nixRecentRow = it; activity.applyAppearance() }),
-            Toggle("Grand fond flouté", "L’image de l’élément sélectionné, floutée, derrière l’accueil",
+            Toggle("Grande image", "L’image du film ou du programme sélectionné, et l’aperçu vidéo, derrière l’accueil",
                 { p.heroBackdrop }, { p.heroBackdrop = it; activity.applyAppearance() }),
-            Toggle("Aperçu vidéo des chaînes", "Sur une chaîne sélectionnée 1,5 s",
+            Toggle("Aperçu vidéo des chaînes", "Sur une chaîne ou un match sélectionné 1,5 s",
                 { p.nixPreview }, { p.nixPreview = it; if (!it) activity.stopPreview() }),
             Toggle("Son de l’aperçu", "Le son de la chaîne arrive en douceur avec l’image",
                 { p.nixPreviewSound }, { p.nixPreviewSound = it; activity.previewSoundChanged() }),

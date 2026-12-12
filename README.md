@@ -21,13 +21,14 @@ fictifs.*
   dernières chaînes regardées, « Reprendre » (affiches et avancement). Les données viennent de NixTV, en lecture seule :
   jamais d’adresse de flux ni d’identifiant ([contrat](docs/CONTRAT-NIXTV.md)). Sans NixTV, les
   rangées ne s’affichent pas.
-- **Aperçu vidéo** d’une chaîne restée sélectionnée 1,5 s, avec le son qui monte en douceur une fois
+- **Aperçu vidéo** d’une chaîne ou d’un match en direct resté sélectionné 1,5 s, avec le son qui monte en douceur une fois
   l’image là (lecteur libéré dès qu’on bouge ; image et son à couper séparément dans
   Paramètres → NixTV).
-- **Grand fond flouté** tiré de l’élément sélectionné, avec le titre et le programme en grand.
-  Le flou est pré-calculé sur une image de 96×54 points : rien de lourd pour une Fire TV Stick Lite.
-- **Applis favorites**, toutes les applis, applis masquées, thèmes (dont « NixTV » par défaut),
-  fond uni ou lueur d’ambiance, économiseur d’écran, sauvegarde.
+- **Fond photo légèrement flouté** (huit images au choix, l’aurore par défaut), calculé une fois en
+  petit : une image fixe, rien de lourd pour une Fire TV Stick Lite. Le titre et le programme de
+  l’élément sélectionné en grand ; l’image d’un film ou d’un programme s’affiche nette par-dessus.
+- **Applis favorites** (rangée terminée par « Toutes les applis »), applis masquées, thèmes (dont
+  « NixTV » par défaut), fond photo, uni ou lueur d’ambiance, économiseur d’écran, sauvegarde.
 - **Touche Accueil sur Fire TV** (Paramètres → Système → Touche Accueil).
 - **Mise à jour automatique** au démarrage de la télé depuis les versions publiées ici (sans
   confirmation sur Android 12+ ; Android demande une fois d’autoriser NixTV Home à installer des applis).

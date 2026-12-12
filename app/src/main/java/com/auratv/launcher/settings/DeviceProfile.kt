@@ -34,10 +34,8 @@ object DeviceProfile {
         val key = "profile_applied_v1"
         if (p.sp.getBoolean(key, false)) return
         val info = detect(ctx)
-        if (info.lowEnd) {
-            p.wallpaperType = Prefs.TYPE_SOLID // nothing to decode or redraw
-            p.uiAnimSpeed = 2                  // Quick
-        }
+        // Fond : la photo floutée aussi (1.0.25) : une image fixe, calculée petite, ne coûte rien à redessiner.
+        if (info.lowEnd) p.uiAnimSpeed = 2 // Quick
         p.sp.edit().putBoolean(key, true).putString("profile_label", info.label).apply()
         Log.i("Aura", "device profile: ${info.label}")
     }

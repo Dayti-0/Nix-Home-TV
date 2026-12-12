@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.25 — Un vrai fond, aperçu des matchs (2026-12-12)
+
+Code de version 125. Contrat NixTV 3.1 (aperçu des matchs, avec NixTV 3.0.69) ; avec un NixTV plus ancien, tout marche comme avant, sans aperçu sur les matchs.
+
+- **Nouveau fond : une photo légèrement floutée** (l’aurore), au lieu du fond sombre qui prenait la couleur de l’appli sélectionnée. Les cartes des applis ressortent dessus, et le fond ne change plus quand on se déplace. Huit photos au choix dans Paramètres → Apparence → Fond (lac de montagne, aube alpine, dunes, heure bleue, nébuleuse, forêt de brume, soie) ; « Uni » et « Lueur d’ambiance » restent possibles. Une image fixe, calculée une seule fois en petit : rien de plus lourd pour la télé qu’un fond uni.
+- Le grand fond ne montre plus le logo d’une chaîne ni la bannière d’une appli, floutés en grand : seulement l’image d’un film ou d’un programme quand NixTV en donne une, et l’aperçu vidéo.
+- **Aperçu vidéo des matchs en direct** (avec NixTV 3.0.69) : un match resté sélectionné 1,5 s montre sa chaîne, avec le son, comme une chaîne favorite.
+- **Rangée « Utilisées récemment » retirée.**
+- Rangée « Applications » : la carte **« Toutes les applis »** remplace le « + » au bout de la rangée. Pour épingler une appli : dans Toutes les applis, maintenez OK (ou appuyez sur ≡) puis « Ajouter aux favoris », ou Paramètres → Applis → Favoris.
+
 ## 1.0.24 — Écran d’accueil par le débogage : corrigé sur la Mi Box (2026-12-12)
 
 Code de version 124. Contrat NixTV inchangé (version 3).

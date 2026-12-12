@@ -145,7 +145,12 @@ open class HomeScreenshotTest {
         capture(a, "accueil-direct")
         key(a, KeyEvent.KEYCODE_DPAD_LEFT)
         assertTrue("match en cours : la barre est là", views(a.window.decorView).any { it is ProgressLine && it.isShown })
+        // Match en cours resté sélectionné 1,5 s : l'aperçu de sa chaîne (NixTV 3.0.69), comme une chaîne favorite.
+        assertEquals("pas d'aperçu avant 1,5 s", null, a.previewUrl)
+        settle(1800)
+        assertEquals(FakeNixProvider.PREVIEW_MATCH, a.previewUrl)
         key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals("autre match (sans aperçu) : l'aperçu s'arrête", null, a.previewUrl)
 
         // Dernières chaînes regardées (contrat v3), sans la favorite que NixTV y a laissée.
         key(a, KeyEvent.KEYCODE_DPAD_DOWN)
@@ -167,12 +172,39 @@ open class HomeScreenshotTest {
 
         key(a, KeyEvent.KEYCODE_DPAD_DOWN)
         assertTrue("rangée des applis", (focused(a) as TileCell).media == null)
+        // 1.0.25 : fond photo, jamais la couleur de l'appli sélectionnée ; « Toutes les applis » au bout de la rangée à
+        // la place du « + » ; plus de rangée « Utilisées récemment ».
+        val all = views(a.window.decorView)
+        assertTrue("fond photo affiché", all.filterIsInstance<com.auratv.launcher.wallpaper.WallpaperView>().single().let { it.isShown && it.hasImage })
+        assertTrue("pas de bannière d'appli floutée en grand", !all.filterIsInstance<HeroBackdrop>().single().hasImage)
+        val appCells = ((focused(a) as TileCell).parent as android.view.ViewGroup).let { s -> (0 until s.childCount).map { s.getChildAt(it) as TileCell } }
+        assertEquals(TileView.KIND_ALL_APPS, appCells.last().tile.kind)
+        assertTrue("plus de carte +", all.filterIsInstance<TileView>().none { it.kind == TileView.KIND_ADD })
+        assertTrue(texts(a.window.decorView).none { it.equals("Utilisées récemment", true) })
         capture(a, "accueil-applis")
+        repeat(appCells.size) { key(a, KeyEvent.KEYCODE_DPAD_RIGHT) }
+        assertEquals("Toutes les applis", (focused(a) as TileCell).contentDescription)
+        capture(a, "accueil-toutes-les-applis")
+        (focused(a) as TileCell).performClick(); settle(600)
+        assertTrue("OK ouvre Toutes les applis", a.topOverlay is AllAppsOverlay)
+        @Suppress("DEPRECATION") a.onBackPressed(); settle(600)
 
         // Paramètres : la page NixTV est la première.
         a.openSettings(); settle(900)
         capture(a, "parametres-nixtv")
+        // Apparence : les photos du fond (1.0.25).
+        key(a, KeyEvent.KEYCODE_DPAD_DOWN)
+        capture(a, "parametres-apparence")
+        fun photoCard(name: String) = views(a.window.decorView).first { it is android.widget.TextView && it.text == name }.parent as View
+        photoCard("Lac de montagne").requestFocus(); settle(900)
+        capture(a, "parametres-fond")
+        photoCard("Lac de montagne").performClick(); settle(900)
+        assertEquals("asset:lake.jpg", a.prefs.wallpaperId)
+        assertEquals(com.auratv.launcher.settings.Prefs.TYPE_IMAGE, a.prefs.wallpaperType)
+        photoCard("Aurore").performClick(); settle(900)
+        assertEquals("asset:aurora.jpg", a.prefs.wallpaperId)
         @Suppress("DEPRECATION") a.onBackPressed(); settle(600)
+        if (a.topOverlay != null) { @Suppress("DEPRECATION") a.onBackPressed(); settle(600) }
 
         // Un clic sur une chaîne ouvre NixTV sur cette chaîne.
         repeat(4) { key(a, KeyEvent.KEYCODE_DPAD_UP) }

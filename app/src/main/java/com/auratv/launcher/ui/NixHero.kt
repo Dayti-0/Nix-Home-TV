@@ -7,8 +7,10 @@ import com.auratv.launcher.util.Bg
 
 /**
  * The big picture behind Home's title: the selected card's backdrop (a sharp image, or a
- * pre-computed blur of its poster, logo or app banner) and, on a channel card left selected
- * for [PREVIEW_DELAY_MS], its video preview, with sound unless turned off (NixTV contract v2).
+ * pre-computed blur of a film's poster) and, on a channel or match card left selected for
+ * [PREVIEW_DELAY_MS], its video preview, with sound unless turned off (NixTV contract v2; matches
+ * since NixTV 3.0.69). An app, a channel or a match without a picture of its own shows the Home
+ * background: since 1.0.25, no blurred logo or app banner tints the whole screen any more.
  */
 internal class NixHero(
     private val a: MainActivity,
@@ -37,11 +39,11 @@ internal class NixHero(
         p.start(item.preview)
     }
 
-    private fun canPreview(item: NixItem?) = item != null && item.isChannel && item.preview.isNotEmpty() &&
+    private fun canPreview(item: NixItem?) = item != null && (item.isChannel || item.isMatch) && item.preview.isNotEmpty() &&
         a.prefs.nixPreview && a.prefs.heroBackdrop && previewAllowed()
 
     /**
-     * Une chaîne qui reste sélectionnée 1,5 s lance son aperçu (avec le son, en fondu, si le
+     * Une chaîne ou un match qui reste sélectionné 1,5 s lance son aperçu (avec le son, en fondu, si le
      * réglage le permet) ; toute autre sélection l'arrête tout de suite. La même chaîne redonnée
      * par NixTV (nouveau jeton) ne relance pas la lecture.
      */
@@ -96,32 +98,33 @@ internal class NixHero(
         val key = item?.let { "nix:${it.key}:${it.backdrop.ifEmpty { it.image }}" } ?: "app:${keyOf(cell)}"
         if (key == backdropKey) return
         backdropKey = key
-        if (item == null || item.backdrop.isEmpty()) BlurCache.get(key)?.let { backdrop.show(it, Style.dur(450)); return }
-        fun blurAndShow(src: Bitmap?, logo: Boolean) {
+        // Appli, chaîne ou match sans image à lui : le fond de l'accueil (plus de bannière ni de logo flouté, qui
+        // teintait tout l'écran de la couleur de l'appli sélectionnée).
+        if (item == null || (!item.isVod && item.backdrop.isEmpty())) { backdrop.show(null, Style.dur(300)); return }
+        if (item.backdrop.isEmpty()) BlurCache.get(key)?.let { backdrop.show(it, Style.dur(450)); return }
+        fun blurAndShow(src: Bitmap?) {
             if (src == null) { if (backdropKey == key) backdrop.show(null, Style.dur(300)); return }
             Bg.decode.execute {
-                val b = SoftBlur.of(src, zoomLogo = logo)
+                val b = SoftBlur.of(src)
                 Bg.main.post {
                     if (b != null) BlurCache.put(key, b)
                     if (backdropKey == key && !a.isDestroyed) backdrop.show(b, Style.dur(450))
                 }
             }
         }
-        if (item != null && item.backdrop.isNotEmpty()) {
+        if (item.backdrop.isNotEmpty()) {
             // Grande image nette (style plateforme), à la taille de l'écran (moitié sur une télé
-            // à peu de mémoire) ; si elle ne vient pas, retour au fond flou de l'affiche / du logo.
+            // à peu de mémoire) ; si elle ne vient pas : affiche floutée d'un film, sinon le fond de l'accueil.
             val dm = a.resources.displayMetrics
             val div = if (a.nixImages.lowRam) 2 else 1
             fun showSharp(b: Bitmap?) {
                 if (backdropKey != key || a.isDestroyed) return
                 if (b != null) backdrop.show(b, Style.dur(550))
-                else blurAndShow(cell.nixArt?.image, logo = item.isChannel || item.isMatch)
+                else blurAndShow(if (item.isVod) cell.nixArt?.image else null)
             }
             a.nixImages.get(item.backdrop, dm.widthPixels / div, dm.heightPixels / div, true) { showSharp(it) }?.let { showSharp(it) }
-        } else if (item != null) {
-            blurAndShow(cell.nixArt?.image, logo = item.isChannel || item.isMatch)
         } else {
-            blurAndShow(cell.tile.bitmap, logo = false)
+            blurAndShow(cell.nixArt?.image)
         }
     }
 
