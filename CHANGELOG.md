@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.23 — Écran d’accueil par le débogage : erreur expliquée (2026-12-12)
+
+Code de version 123. Contrat NixTV inchangé (version 3).
+
+- « La connexion a été coupée » dit maintenant où ça s’est arrêté (attente de la télé, signature, question de la télé, ou la commande en cours), ce que la télé a répondu, et le modèle de l’appareil avec sa version d’Android : une photo de l’écran suffit pour trouver la cause. Rien n’est envoyé nulle part.
+- Connexion coupée avant que la télé ait répondu (débogage qui redémarre juste après avoir été activé) : NixTV Home réessaie seul deux fois, à 2 s d’intervalle, avant d’afficher l’erreur.
+- L’accueil de Google mis en pause est noté tout de suite : si la connexion est coupée juste après, « Remettre l’accueil de la télé » sait encore le rallumer. La ligne apparaît aussi quand l’accueil de Google est trouvé en pause sans avoir été noté (coupure avec la 1.0.22) ; jamais pour un accueil désactivé par le fabricant de la télé.
+
 ## 1.0.22 — Écran d’accueil sans ordinateur (2026-12-12)
 
 Code de version 122. Contrat NixTV inchangé (version 3).

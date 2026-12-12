@@ -128,6 +128,43 @@ class HomeTakeoverUiTest {
         }.start()
     }
 
+    @Test fun aTvThatHangsUpIsTriedThreeTimesThenTheScreenSaysWhere() {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        installGoogleHome()
+        Prefs(ctx).homePromptAnswered = true
+        Prefs(ctx).homePromptAdbOffered = true
+        Settings.Global.putInt(ctx.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 1)
+        Settings.Global.putInt(ctx.contentResolver, Settings.Global.ADB_ENABLED, 1)
+        HomeTakeoverFlow.adbPort = server.localPort
+        var calls = 0
+        Thread { while (!server.isClosed) runCatching { server.accept().use { DataInputStream(it.getInputStream()).let(AdbMessage::read) }; calls++ } }.start()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        controller.windowFocusChanged(true)
+        settle(600)
+        a.homePrompt.offer()
+        settle(600)
+        click(a, "Continuer")
+        settle(12_000)
+        val shown = texts(a.window.decorView).joinToString("\n")
+        assertEquals(3, calls)
+        assertTrue(shown, shown.contains("La connexion a été coupée"))
+        assertTrue(shown, shown.contains("Détail : la télé a fermé la connexion (étape : attente de la télé ; aucune réponse)"))
+        assertTrue(shown, shown.contains("Android "))
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun aGoogleHomePausedWithoutBeingNotedCanStillBeRestored() {
+        installGoogleHome()
+        assertTrue(DefaultHome.pausedHomes(ctx, emptyList()).isEmpty())
+        ctx.packageManager.setApplicationEnabledSetting(tvLauncher, PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER, 0)
+        assertEquals(listOf(tvLauncher), DefaultHome.pausedHomes(ctx, emptyList()))
+        assertEquals(listOf(tvLauncher), DefaultHome.pausedHomes(ctx, listOf(tvLauncher)))
+        // Désactivé par le fabricant : jamais proposé.
+        ctx.packageManager.setApplicationEnabledSetting(tvLauncher, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, 0)
+        assertTrue(DefaultHome.pausedHomes(ctx, emptyList()).isEmpty())
+    }
+
     @Test fun miBoxHomeIsTakenOverWithoutAComputerAndCanBeRestored() {
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         installGoogleHome()

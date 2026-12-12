@@ -3,6 +3,7 @@ package com.auratv.launcher.adb
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -164,6 +165,75 @@ class AdbClientTest {
         } catch (e: AdbClient.Failure) {
             assertEquals(AdbClient.Reason.TLS_REQUIRED, e.reason)
         }
+    }
+
+    /** Fausse télé qui accepte la connexion et fait [then] (fermer, se taire…). */
+    private fun oddTv(then: (DataInputStream, (AdbMessage) -> Unit) -> Unit) {
+        Thread {
+            runCatching {
+                server.accept().use { s ->
+                    val input = DataInputStream(s.getInputStream())
+                    val out = s.getOutputStream()
+                    then(input) { m -> out.write(m.encode()); out.flush() }
+                }
+            }
+        }.start()
+    }
+
+    @Test fun aTvThatHangsUpAtOnceSaysSoAndMayBeTriedAgain() {
+        oddTv { input, _ -> AdbMessage.read(input) } // lit la demande de connexion, puis raccroche
+        try {
+            client().use { it.connect() }
+            fail("connexion acceptée")
+        } catch (e: AdbClient.Failure) {
+            assertEquals(AdbClient.Reason.BROKEN, e.reason)
+            assertTrue(e.beforeAnswer)
+            assertEquals("la télé a fermé la connexion (étape : attente de la télé ; aucune réponse)", e.message)
+        }
+    }
+
+    @Test fun aTvThatGoesQuietAfterTheSignatureSaysWhere() {
+        oddTv { input, send ->
+            AdbMessage.read(input)
+            send(AdbMessage(AdbMessage.AUTH, AdbMessage.AUTH_TOKEN, 0, ByteArray(20)))
+            AdbMessage.read(input) // signature
+            Thread.sleep(3_000)
+        }
+        try {
+            AdbClient(key, port = server.localPort, readTimeoutMs = 500).use { it.connect() }
+            fail("connexion acceptée")
+        } catch (e: AdbClient.Failure) {
+            assertEquals(AdbClient.Reason.BROKEN, e.reason)
+            assertFalse(e.beforeAnswer)
+            assertEquals("la télé n’a plus rien répondu (étape : signature ; 1 réponse : AUTH 1)", e.message)
+        }
+    }
+
+    @Test fun aCommandCutHalfwaySaysWhichOne() {
+        oddTv { input, send ->
+            AdbMessage.read(input)
+            send(AdbMessage(AdbMessage.AUTH, AdbMessage.AUTH_TOKEN, 0, ByteArray(20)))
+            AdbMessage.read(input)
+            send(AdbMessage(AdbMessage.CNXN, AdbMessage.VERSION, 4096, "device::\u0000".toByteArray()))
+            val open = AdbMessage.read(input)
+            send(AdbMessage(AdbMessage.OKAY, 7, open.arg0)) // puis raccroche
+        }
+        client().use { c ->
+            c.connect()
+            try {
+                c.shell("pm disable-user --user 0 com.google.android.tvlauncher")
+                fail("commande finie")
+            } catch (e: AdbClient.Failure) {
+                assertEquals(AdbClient.Reason.BROKEN, e.reason)
+                assertEquals("la télé a fermé la connexion (étape : commande « pm disable-user --user » ; 3 réponses, la dernière OKAY)", e.message)
+            }
+        }
+    }
+
+    @Test fun commandNamesAreReadable() {
+        assertEquals("CNXN", AdbMessage.name(AdbMessage.CNXN))
+        assertEquals("WRTE", AdbMessage.name(AdbMessage.WRTE))
+        assertEquals("0x1234", AdbMessage.name(0x1234))
     }
 
     @Test fun messagesAndBase64MatchTheReferences() {

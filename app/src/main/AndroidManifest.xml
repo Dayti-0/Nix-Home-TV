@@ -66,6 +66,11 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
         </intent>
+        <!-- Accueils de Google que NixTV Home peut mettre en pause (débogage USB) : savoir s'ils le sont encore. -->
+        <package android:name="com.google.android.tvlauncher" />
+        <package android:name="com.google.android.leanbacklauncher" />
+        <package android:name="com.google.android.apps.tv.launcherx" />
+        <package android:name="com.google.android.tungsten.setupwraith" />
         <!-- NixTV (appli IPTV) : lire ses rangées (fournisseur en lecture seule) et l'ouvrir sur une chaîne. -->
         <package android:name="tv.nextv.app" />
         <!-- Contrat v2.1 : service d'aperçu vidéo de NixTV (lié pendant l'aperçu seulement). -->

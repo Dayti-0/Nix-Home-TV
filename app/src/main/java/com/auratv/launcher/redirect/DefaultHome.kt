@@ -73,6 +73,21 @@ object DefaultHome {
         else -> Settings.ACTION_SETTINGS
     }
 
+    /**
+     * Accueils de la télé à rallumer : ceux que NixTV Home a notés, et un accueil de Google connu trouvé en pause
+     * (pause faite sans avoir pu être notée : connexion coupée juste après, version 1.0.22).
+     */
+    fun pausedHomes(ctx: Context, noted: List<String>): List<String> {
+        // Seulement une pause faite comme NixTV Home la fait (`pm disable-user`) : jamais un accueil désactivé par le
+        // fabricant de la télé.
+        val found = HomeTakeover.KNOWN_TV_HOMES.filter { pkg ->
+            try {
+                ctx.packageManager.getApplicationEnabledSetting(pkg) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
+            } catch (_: Exception) { false }
+        }
+        return (noted + found).distinct()
+    }
+
     /** Remplacement de l'accueil par le débogage ([shell] : une commande sur la télé). */
     fun takeover(ctx: Context, shell: (String) -> HomeTakeover.Shell) = HomeTakeover(
         ourPackage = ctx.packageName,

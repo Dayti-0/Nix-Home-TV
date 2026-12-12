@@ -576,7 +576,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         else items += Action("Faire de NixTV Home l’écran d’accueil",
             if (DefaultHome.isAuraHome(ctx)) "C’est fait\u00A0: la touche Accueil ouvre NixTV Home" else "Pour que la touche Accueil ouvre NixTV Home") { activity.homePrompt.offer() }
         // Accueil de la télé mis en pause par NixTV Home (débogage USB) : le rallumer.
-        if (!fire && p.pausedHomes.isNotEmpty()) items += Action("Remettre l’accueil de la télé",
+        if (!fire && DefaultHome.pausedHomes(ctx, p.pausedHomes).isNotEmpty()) items += Action("Remettre l’accueil de la télé",
             "Rallume l’accueil de Google mis en pause (débogage USB)") { activity.homePrompt.takeover.explainRestore() }
         items += Toggle("Garder la télé légère", "Libère les images en cache quand vous quittez l’accueil.",
             { p.keepTvLight }, { p.keepTvLight = it })
