@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.24 — Écran d’accueil par le débogage : corrigé sur la Mi Box (2026-12-12)
+
+Code de version 124. Contrat NixTV inchangé (version 3).
+
+- **« Faire de NixTV Home l’écran d’accueil » marche sur la Mi Box 4** (Android 9). La 1.0.22 et la 1.0.23 s’arrêtaient avant même de joindre le débogage de la télé (« La connexion a été coupée », détail « ClassCastException … RSAPrivateKey ») : Android 9 rend la clé de NixTV Home sous une autre forme que les versions récentes, et NixTV Home la refusait, puis en refaisait une à chaque essai. La clé est maintenant gardée telle quelle, et celle déjà créée sur la télé est reprise.
+
 ## 1.0.23 — Écran d’accueil par le débogage : erreur expliquée (2026-12-12)
 
 Code de version 123. Contrat NixTV inchangé (version 3).

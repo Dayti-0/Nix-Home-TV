@@ -14,6 +14,7 @@ import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.interfaces.RSAPrivateCrtKey
+import java.security.interfaces.RSAPrivateKey
 import java.security.spec.RSAPublicKeySpec
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -247,6 +248,48 @@ class AdbClientTest {
         for (size in 0..10) {
             val data = ByteArray(size) { (it * 37 + 5).toByte() }
             assertEquals(java.util.Base64.getEncoder().encodeToString(data), Base64.encode(data))
+        }
+    }
+
+    /** Clé privée comme la rend le système de la Mi Box 4 (Android 9) : sans les valeurs « CRT » ni l'exposant public. */
+    private fun withoutCrt(k: RSAPrivateCrtKey): RSAPrivateKey = object : RSAPrivateKey {
+        override fun getModulus(): BigInteger = k.modulus
+        override fun getPrivateExponent(): BigInteger = k.privateExponent
+        override fun getAlgorithm() = "RSA"
+        override fun getFormat(): String? = null
+        override fun getEncoded(): ByteArray? = null
+    }
+
+    @Test fun aKeyWithoutCrtValuesSignsAndGivesTheRightPublicKey() {
+        val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val crt = pair.private as RSAPrivateCrtKey
+        val k = AdbKey.ofPrivate(withoutCrt(crt))
+        val token = ByteArray(20) { (it * 3).toByte() }
+        assertTrue(verifies(crt.modulus, crt.publicExponent, token, k.sign(token)))
+        assertEquals(crt.modulus to crt.publicExponent, parseAndroidKey(k.androidPublicKey("NixTV Home")))
+    }
+
+    @Test fun theOldKeyFileIsStillReadSoTheTvNeedNotAskAgain() {
+        val file = java.io.File.createTempFile("adb", ".key")
+        try {
+            val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+            file.writeBytes(pair.private.encoded) // fichier de la 1.0.22 / 1.0.23
+            assertEquals((pair.private as RSAPrivateCrtKey).modulus, AdbKey.loadOrCreate(file).modulus)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun aDamagedKeyFileIsReplaced() {
+        val file = java.io.File.createTempFile("adb", ".key")
+        try {
+            file.writeText("nixtvhome-adb-1\n12\n3\n")
+            val k = AdbKey.loadOrCreate(file)
+            assertEquals(2048, k.modulus.bitLength())
+            assertTrue(file.readText().startsWith("nixtvhome-adb-1\n"))
+            assertEquals(k.modulus, AdbKey.loadOrCreate(file).modulus)
+        } finally {
+            file.delete()
         }
     }
 
