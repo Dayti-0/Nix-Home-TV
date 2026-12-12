@@ -175,19 +175,5 @@
             android:process=":redirect"
             android:exported="false" />
 
-        <!-- Experimental instant Home (off unless explicitly enabled). -->
-        <service
-            android:name=".redirect.AuraAccessibilityService"
-            android:process=":redirect"
-            android:exported="true"
-            android:label="NixTV Home : Accueil instantané (expérimental)"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/aura_accessibility" />
-        </service>
     </application>
 </manifest>

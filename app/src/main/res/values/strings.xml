@@ -1,4 +1,3 @@
 <resources>
     <string name="app_name">NixTV Home</string>
-    <string name="accessibility_description">NixTV Home (expérimental) : ouvre NixTV Home dès que vous appuyez sur Accueil. Ne lit aucun contenu de l’écran ; surveille seulement la touche Accueil et les fenêtres de l’accueil Amazon.</string>
 </resources>

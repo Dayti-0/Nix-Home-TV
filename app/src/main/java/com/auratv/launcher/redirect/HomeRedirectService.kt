@@ -42,15 +42,11 @@ class HomeRedirectService : Service() {
     private val usageAccess = UsageAccessCache()
 
     private val pollRunnable = Runnable { poll() }
-    /** One-off re-check shortly after an accessibility window event. It replaces the pending poll, so
-     *  it never starts a second poll chain (each poll() schedules exactly one successor). */
-    private val recheckRunnable = Runnable { handler.removeCallbacks(pollRunnable); poll() }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             screenOn = i.action != Intent.ACTION_SCREEN_OFF
             handler.removeCallbacks(pollRunnable)
-            handler.removeCallbacks(recheckRunnable)
             if (screenOn) handler.post(pollRunnable) // check immediately on wake (Fire OS may show Amazon Home)
             Log.i(RedirectRuntime.TAG, "screen ${if (screenOn) "on: polling" else "off: polling stopped"}")
         }
@@ -104,19 +100,12 @@ class HomeRedirectService : Service() {
         }
         updateForeground(cfg)
         RedirectRuntime.serviceActive = true
-        RedirectRuntime.pollNow = {
-            handler.removeCallbacks(pollRunnable)
-            handler.removeCallbacks(recheckRunnable)
-            handler.post(pollRunnable)
-            handler.postDelayed(recheckRunnable, 150) // usage event may land a moment after the window change
-        }
         if (!started) {
             started = true
             Log.i(RedirectRuntime.TAG, "redirect service started (poll ${cfg.activeIntervalMs} ms, idle ${cfg.idleIntervalMs} ms)")
         }
         handler.post {
             handler.removeCallbacks(pollRunnable)
-            handler.removeCallbacks(recheckRunnable)
             poll()
         }
         return START_STICKY
@@ -162,7 +151,6 @@ class HomeRedirectService : Service() {
         // system anyway, so poll slowly. Another app in front → poll at the configured speed.
         val auraFront = policy.foregroundPackage == packageName
         val interval = when {
-            RedirectRuntime.accessibilityConnected -> 3_000L // events arrive from accessibility; polling is only a safety net
             auraFront -> cfg.idleIntervalMs
             else -> cfg.activeIntervalMs
         }
@@ -199,9 +187,7 @@ class HomeRedirectService : Service() {
     private fun shutdown() {
         CoverOverlay.hide("redirect stopped")
         handler.removeCallbacks(pollRunnable)
-        handler.removeCallbacks(recheckRunnable)
         RedirectRuntime.serviceActive = false
-        RedirectRuntime.pollNow = null
         RedirectRuntime.config = HomeRedirect.Config()
         if (foreground) { stopForeground(true); foreground = false }
         started = false

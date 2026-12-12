@@ -6,16 +6,13 @@ import android.util.Log
 import com.auratv.launcher.ui.MainActivity
 
 /**
- * State shared by everything in the lightweight ":redirect" process (the service and the optional
- * accessibility service). The UI process never touches this object.
+ * State shared by everything in the lightweight ":redirect" process (the redirect service).
+ * The UI process never touches this object.
  */
 object RedirectRuntime {
     @Volatile var config = HomeRedirect.Config()
     @Volatile var serviceActive = false
-    @Volatile var accessibilityConnected = false
     var policy: RedirectPolicy? = null
-    /** Set by the service: triggers an immediate poll (used by accessibility window events). */
-    @Volatile var pollNow: (() -> Unit)? = null
 
     fun policy(ctx: Context): RedirectPolicy =
         policy ?: RedirectPolicy(ctx.packageName, config.bypassDoublePress).also { policy = it }

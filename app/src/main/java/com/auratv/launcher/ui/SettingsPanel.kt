@@ -682,11 +682,6 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         items += Action("Ouvrir l’accueil Amazon", "Une fois, sans redirection") {
             if (!HomeRedirect.openAmazonHome(ctx)) activity.toast("L’accueil Amazon n’est pas disponible")
         }
-        items += Section("Expérimental")
-        val acc = HomeRedirect.accessibilityEnabled(ctx)
-        items += Toggle("Mode instantané (accessibilité)",
-            if (acc) "Service d’accessibilité activé · maintenez Accueil pour l’accueil Amazon" else "Nécessite le service d’accessibilité de NixTV Home (voir README)",
-            { p.redirectInstant }, { p.redirectInstant = it; applyRedirect() })
         items += Section("Redirections récentes")
         val log = p.redirectLog
         if (log.isEmpty()) items += Info("Aucune pour l’instant", "")

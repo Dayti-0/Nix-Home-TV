@@ -99,7 +99,7 @@ class ResourceFixesTest {
         val c = UsageAccessCache(grantedTtlMs = 60_000, deniedTtlMs = 9_000)
         var calls = 0
         val check = { calls++; false }
-        // Accessibility window events / screen-on trigger extra polls while access is denied.
+        // Screen-on wake-ups trigger extra polls while access is denied.
         for (t in longArrayOf(0, 150, 900, 2_000, 5_000, 8_999)) assertFalse(c.get(t, check))
         assertEquals(1, calls)
         assertFalse(c.get(10_000, check))         // the scheduled 10 s retry always re-checks

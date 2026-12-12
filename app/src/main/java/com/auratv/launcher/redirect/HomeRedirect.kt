@@ -33,7 +33,6 @@ object HomeRedirect {
         val idleIntervalMs: Long = 1500L,
         val bypassDoublePress: Boolean = true,
         val resident: Boolean = true,
-        val instantMode: Boolean = false,
         /** Debug builds only: treat another package as "Accueil Amazon" (emulator testing). */
         val homePackage: String = RedirectPolicy.AMAZON_LAUNCHER,
         /** Draw a full-screen cover over Amazon Home until GlowHome is up (needs the overlay app-op). */
@@ -43,7 +42,7 @@ object HomeRedirect {
 
         fun toIntent(i: Intent): Intent = i
             .putExtra("enabled", enabled).putExtra("active", activeIntervalMs).putExtra("idle", idleIntervalMs)
-            .putExtra("bypass", bypassDoublePress).putExtra("resident", resident).putExtra("instant", instantMode)
+            .putExtra("bypass", bypassDoublePress).putExtra("resident", resident)
             .putExtra("home", homePackage).putExtra("cover", cover)
 
         companion object {
@@ -53,14 +52,13 @@ object HomeRedirect {
                 idleIntervalMs = 1500L,
                 bypassDoublePress = p.redirectDoublePress,
                 resident = p.redirectResident,
-                instantMode = p.redirectInstant,
                 homePackage = testHome(p) ?: RedirectPolicy.AMAZON_LAUNCHER,
                 cover = p.redirectCover,
             )
 
             fun from(i: Intent): Config? = if (!i.hasExtra("enabled")) null else Config(
                 i.getBooleanExtra("enabled", false), i.getLongExtra("active", 500L), i.getLongExtra("idle", 1500L),
-                i.getBooleanExtra("bypass", true), i.getBooleanExtra("resident", true), i.getBooleanExtra("instant", false),
+                i.getBooleanExtra("bypass", true), i.getBooleanExtra("resident", true),
                 i.getStringExtra("home") ?: RedirectPolicy.AMAZON_LAUNCHER,
                 i.getBooleanExtra("cover", false),
             )
@@ -138,12 +136,6 @@ object HomeRedirect {
 
     fun installedHijack(ctx: Context): String? = HIJACK_PACKAGES.firstOrNull {
         try { ctx.packageManager.getPackageInfo(it, 0); true } catch (e: Exception) { false }
-    }
-
-    fun accessibilityEnabled(ctx: Context): Boolean {
-        val me = ComponentName(ctx, AuraAccessibilityService::class.java).flattenToString()
-        val list = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-        return list.split(':').any { it.equals(me, ignoreCase = true) }
     }
 
     fun usageAccessCommand(ctx: Context) = "adb shell appops set ${ctx.packageName} GET_USAGE_STATS allow"

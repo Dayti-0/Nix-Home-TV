@@ -4,8 +4,7 @@ package com.auratv.launcher.redirect
  * Caches the usage-access (AppOps) check so the redirect poll doesn't make a binder call on every
  * tick. A grant is re-checked every [grantedTtlMs] (it can be revoked over ADB). A denial is kept for
  * [deniedTtlMs]: shorter than the 10 s wait-for-grant poll, so every scheduled retry re-checks and a
- * restored grant is noticed on the next one, while bursts of extra polls (screen-on, accessibility
- * window events) reuse the cached denial instead of calling AppOps each time.
+ * restored grant is noticed on the next one, while bursts of extra polls (screen on) reuse the cached denial instead of calling AppOps each time.
  * A new service instance starts with an empty cache. Pure logic (unit tested).
  */
 class UsageAccessCache(

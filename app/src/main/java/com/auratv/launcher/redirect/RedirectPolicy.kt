@@ -8,7 +8,7 @@ package com.auratv.launcher.redirect
  *
  * Fire OS facts this is built around (measured from logs on the target Fire TV, AFTMM / 6.7.1.1):
  *  - The Home key's CLOSE_SYSTEM_DIALOGS broadcast is permission-protected; third-party apps never
- *    receive it. Detection must come from usage events (or accessibility).
+ *    receive it. Detection must come from usage events.
  *  - After Home, Android's app-switch protection defers activity starts from background apps for
  *    5 s. A redirect requested during that window is queued by the system and runs at press + 5 s.
  *    So once requested, we must NOT keep re-requesting — we wait, and retry only if it got lost.

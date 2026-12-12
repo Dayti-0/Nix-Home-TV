@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.21 — Plus de blocage par Google Play Protect (2026-12-12)
+
+Code de version 121. Contrat NixTV inchangé (version 3).
+
+- **NixTV Home s’installe de nouveau sur les télés avec Google Play** (Google TV, Android TV). Google Play Protect bloquait l’appli (« Appli bloquée pour protéger votre appareil ») parce qu’elle déclarait un service d’accessibilité, que Google refuse désormais dans les applis installées hors du Play Store. Ce service ne servait qu’au « Mode instantané » expérimental de la Fire TV (activable seulement depuis un ordinateur) : il est retiré.
+- Fire TV : la touche Accueil ouvre toujours NixTV Home comme avant (redirection par les données d’utilisation, inchangée). Seule la ligne « Mode instantané (accessibilité) » disparaît de Paramètres → Système → Touche Accueil.
+
 ## 1.0.20 — Aperçu avec le son, dernières chaînes (2026-12-08)
 
 Code de version 120. Contrat NixTV version 3 (rangée des dernières chaînes, NixTV 3.0.56) ; avec un NixTV plus ancien, tout marche comme avant, sans cette rangée.

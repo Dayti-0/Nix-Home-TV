@@ -15,3 +15,7 @@ Toute version publiée s’installe d’elle-même sur les télés au démarrage
 ## Fonctions retirées à la demande de l’utilisateur
 
 Ne pas les remettre ni les proposer : mode enfants, raccourcis et redirections de boutons de la télécommande.
+
+## Google Play Protect
+
+Depuis la 1.0.21 : ne jamais déclarer de service d’accessibilité (`BIND_ACCESSIBILITY_SERVICE`), d’écoute des notifications (`BIND_NOTIFICATION_LISTENER_SERVICE`) ni de lecture des SMS. Sur les télés avec Google Play, Play Protect bloque alors l’installation hors du Play Store (« Appli bloquée pour protéger votre appareil… données sensibles »). Le « Mode instantané » de la Fire TV a été retiré pour cette raison.
