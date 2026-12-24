@@ -15,6 +15,7 @@ import android.view.View
 import android.widget.Toast
 import com.auratv.launcher.settings.Prefs
 import com.auratv.launcher.util.Bg
+import com.auratv.launcher.util.replaceSafely
 import java.io.File
 
 /**
@@ -30,6 +31,10 @@ class AppRepository(private val ctx: Context, private val prefs: Prefs) {
 
     @Volatile
     var apps: List<AppEntry> = emptyList()
+        private set
+
+    /** The list comes from a real scan, not only from the file kept since the last start. */
+    var scanned = false
         private set
 
     private val listeners = ArrayList<Listener>()
@@ -87,9 +92,12 @@ class AppRepository(private val ctx: Context, private val prefs: Prefs) {
     private fun apply(result: List<AppEntry>) {
         val changed = result != apps
         apps = result
+        scanned = true
         if (changed) {
             Bg.apps.execute {
-                try { cacheFile.writeText(result.joinToString("\n") { it.serialize() }) } catch (_: Exception) {}
+                try {
+                    cacheFile.replaceSafely { it.write(result.joinToString("\n") { e -> e.serialize() }.toByteArray()) }
+                } catch (e: Exception) { Log.w(TAG, "app list not saved", e) }
             }
         }
         // Auto-add newly installed TV apps to favourites.
@@ -102,7 +110,9 @@ class AppRepository(private val ctx: Context, private val prefs: Prefs) {
                 prefs.favorites = favs
             }
         }
-        val keys = result.map { it.key }
+        // An app that is only away stays known: back again, it is not "new" (nor pinned against the user's choice).
+        val present = result.mapTo(HashSet()) { it.packageName }
+        val keys = result.map { it.key } + known.filter { val pkg = it.substringBefore('/'); pkg !in present && isAway(pkg) }
         if (keys.toHashSet() != known.toHashSet()) prefs.knownApps = keys
         if (!prefs.favoritesSeeded && result.isNotEmpty()) {
             prefs.favorites = AppOrdering.seedFavorites(result)
@@ -239,9 +249,15 @@ class AppRepository(private val ctx: Context, private val prefs: Prefs) {
 
     fun canUninstall(entry: AppEntry): Boolean = !entry.system
 
-    fun isInstalled(pkg: String): Boolean = try {
-        ctx.packageManager.getPackageInfo(pkg, 0); true
-    } catch (e: PackageManager.NameNotFoundException) { false }
+    /**
+     * Installed, but absent from the scan for now: its USB drive is unplugged or not mounted yet (TV starting up), or
+     * the app is turned off in the TV's settings.
+     */
+    fun isAway(pkg: String): Boolean = pkg !in AppOrdering.NEVER_SHOW && try {
+        @Suppress("DEPRECATION") // same value as MATCH_UNINSTALLED_PACKAGES, which only exists from Android 7
+        val info = ctx.packageManager.getApplicationInfo(pkg, PackageManager.GET_UNINSTALLED_PACKAGES)
+        (info.flags and ApplicationInfo.FLAG_INSTALLED) != 0
+    } catch (_: Exception) { false }
 
     companion object {
         const val TAG = "AuraApps"

@@ -50,14 +50,17 @@ object AppOrdering {
     /**
      * Resolves saved favourite keys against installed apps. If an app changed its launcher activity
      * (common after updates) the favourite is migrated by package name instead of disappearing.
+     * An app that is only [away] (installed, but not available right now) is not shown but keeps its place.
      * Returns the resolved entries; [migrated] is non-null when the saved key list needs updating.
      */
     data class Resolved(val entries: List<AppEntry>, val migrated: List<String>?)
 
-    fun resolveFavorites(saved: List<String>, installed: List<AppEntry>, hidden: Set<String>): Resolved {
+    fun resolveFavorites(saved: List<String>, installed: List<AppEntry>, hidden: Set<String>,
+                         away: (pkg: String) -> Boolean = { false }): Resolved {
         val byKey = installed.associateBy { it.key }
         val byPkg = installed.groupBy { it.packageName }
         val out = ArrayList<AppEntry>(saved.size)
+        val kept = ArrayList<String>(saved.size)
         val seen = HashSet<String>()
         var changed = false
         for (key in saved) {
@@ -65,20 +68,35 @@ object AppOrdering {
             if (e == null) {
                 val pkg = key.substringBefore('/')
                 e = byPkg[pkg]?.let { list -> list.firstOrNull { it.leanback } ?: list.first() }
+                if (e == null && away(pkg)) {
+                    if (key !in kept) kept.add(key)
+                    continue
+                }
                 changed = true // either migrated or uninstalled
             }
             if (e == null || !seen.add(e.key)) continue
             if (e.key in hidden) continue
             out.add(e)
+            kept.add(e.key)
         }
-        return Resolved(out, if (changed) out.map { it.key } else null)
+        return Resolved(out, if (changed) kept else null)
+    }
+
+    /** [saved] with the shown favourites in their new order ([shown]); the others keep their place. */
+    fun reorder(saved: List<String>, shown: List<String>): List<String> {
+        val all = saved.distinct()
+        if (!all.containsAll(shown)) return shown
+        val moved = shown.toHashSet()
+        val next = shown.iterator()
+        return all.map { if (it in moved) next.next() else it }
     }
 
     /** New TV apps since the last scan get appended to favourites when auto-add is on. */
     fun newlyInstalled(known: Collection<String>, now: List<AppEntry>): List<AppEntry> {
         if (known.isEmpty()) return emptyList() // first run: nothing is "new"
-        val k = known.toHashSet()
-        return now.filter { it.key !in k && it.packageName !in k }
+        // By package: an update that renames the app's start screen does not make it a new app.
+        val packages = known.mapTo(HashSet()) { it.substringBefore('/') }
+        return now.filter { it.packageName !in packages }
     }
 
     fun move(list: List<String>, from: Int, to: Int): List<String> {

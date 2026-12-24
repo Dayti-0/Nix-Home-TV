@@ -51,6 +51,24 @@ class AppOrderingTest {
         assertEquals(listOf(youtube.key, netflix.key), r.migrated)
     }
 
+    @Test fun aFavouriteOnlyAwayKeepsItsPlace() {
+        val away = "org.exemple.surcle/org.exemple.surcle.Main" // clé USB débranchée, appli désactivée…
+        val saved = listOf(youtube.key, away, netflix.key)
+        val r = AppOrdering.resolveFavorites(saved, all, emptySet()) { it == "org.exemple.surcle" }
+        assertEquals("pas affichée pour l'instant", listOf(youtube, netflix), r.entries)
+        assertNull("mais la liste enregistrée ne change pas", r.migrated)
+        // Une autre appli vraiment désinstallée : elle seule part.
+        val r2 = AppOrdering.resolveFavorites(listOf("gone.app/gone.Main") + saved, all, emptySet()) { it == "org.exemple.surcle" }
+        assertEquals(saved, r2.migrated)
+    }
+
+    @Test fun reorderingShownFavouritesLeavesTheOthersInPlace() {
+        val saved = listOf("a", "away", "b", "c")
+        assertEquals(listOf("b", "away", "a", "c"), AppOrdering.reorder(saved, listOf("b", "a", "c")))
+        assertEquals(listOf("c", "away", "a", "b"), AppOrdering.reorder(saved, listOf("c", "a", "b")))
+        assertEquals("liste enregistrée dépassée : l'ordre affiché", listOf("x", "a"), AppOrdering.reorder(saved, listOf("x", "a")))
+    }
+
     @Test fun resolveMigratesChangedActivityByPackage() {
         val moved = app("com.netflix.ninja", cls = "com.netflix.ninja.NewMain", label = "Netflix")
         val r = AppOrdering.resolveFavorites(listOf(netflix.key), listOf(moved), emptySet())
@@ -79,6 +97,11 @@ class AppOrderingTest {
     @Test fun newlyInstalledIgnoresFirstRun() {
         assertTrue(AppOrdering.newlyInstalled(emptyList(), all).isEmpty())
         assertEquals(listOf(zebra), AppOrdering.newlyInstalled(all.filter { it != zebra }.map { it.key }, all))
+    }
+
+    @Test fun anUpdateThatRenamesTheStartScreenIsNotANewApp() {
+        val moved = app("com.netflix.ninja", cls = "com.netflix.ninja.NewMain", label = "Netflix")
+        assertTrue(AppOrdering.newlyInstalled(listOf(netflix.key, zebra.key), listOf(moved, zebra)).isEmpty())
     }
 
     @Test fun sortModes() {

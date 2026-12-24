@@ -504,8 +504,8 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
 
     private fun appsPage() = Page("Applis") {
         listOf(
-            Nav("Favoris", { "${p.favorites.size} épinglées · choisissez les applis affichées" }) { push(favoritesPage()) },
-            Nav("Applis masquées", { "${p.hidden.size} masquée(s)" }) { push(hiddenPage()) },
+            Nav("Favoris", { "${count(activity.favoriteCount, "épinglée")} · choisissez les applis affichées" }) { push(favoritesPage()) },
+            Nav("Applis masquées", { count(p.hidden.size, "masquée") }) { push(hiddenPage()) },
             Toggle("Ajouter les nouvelles applis TV aux favoris", get = { p.autoAddNew }, set = { p.autoAddNew = it }),
             Toggle("Afficher les utilitaires système", "Applis système hors TV, comme les gestionnaires de fichiers", { p.showSystemApps },
                 { p.showSystemApps = it; activity.rebuildHome() }),
@@ -633,11 +633,14 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         }
     }
 
+    /** « 1 masquée », « 3 masquées ». */
+    private fun count(n: Int, word: String) = "$n $word${if (n > 1) "s" else ""}"
+
     private fun homeButtonSummary(): String = when {
         !HomeRedirect.isFireOs(ctx) -> "Inutile sur cet appareil"
-        !p.redirectEnabled -> "Désactivées"
-        !HomeRedirect.hasUsageAccess(ctx) -> "Activé · autorisation unique nécessaire"
-        else -> "Activé"
+        !p.redirectEnabled -> "Désactivée"
+        !HomeRedirect.hasUsageAccess(ctx) -> "Activée · autorisation unique nécessaire"
+        else -> "Activée"
     }
 
     private fun applyRedirect() = HomeRedirect.apply(ctx, p)
@@ -703,8 +706,9 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
         for (line in log.take(8)) {
             val parts = line.split('|')
-            if (parts.size < 4) continue
-            items += Info("${fmt.format(java.util.Date(parts[0].toLong()))} · ${parts[1].substringBefore(':')}",
+            val at = parts[0].toLongOrNull()
+            if (parts.size < 4 || at == null) continue
+            items += Info("${fmt.format(java.util.Date(at))} · ${parts[1].substringBefore(':')}",
                 "${parts[2]} ms  (détectée en ${parts[3]} ms)")
         }
         items

@@ -839,8 +839,9 @@ class MainActivity : Activity() {
     fun bindRows() {
         val all = repo.apps
         val hidden = prefs.hiddenSet()
-        val resolved = AppOrdering.resolveFavorites(prefs.favorites, all, hidden)
-        if (resolved.migrated != null && all.isNotEmpty()) prefs.favorites = resolved.migrated
+        val resolved = AppOrdering.resolveFavorites(prefs.favorites, all, hidden, repo::isAway)
+        // Only after a real scan: the list kept from the last start may be out of date.
+        if (resolved.migrated != null && repo.scanned && all.isNotEmpty()) prefs.favorites = resolved.migrated
         val favEntriesBefore = favEntries
         favEntries = resolved.entries
 
@@ -1057,6 +1058,9 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Favourites shown on Home. */
+    val favoriteCount get() = favEntries.size
+
     fun isFavorite(e: AppEntry) = e.key in prefs.favorites
 
     fun setFavorite(e: AppEntry, fav: Boolean) {
@@ -1107,8 +1111,9 @@ class MainActivity : Activity() {
             favRow.cellAt(from)?.bump(d)
             return
         }
-        prefs.favorites = AppOrdering.move(favEntries.map { it.key }, from, to)
-        favEntries = AppOrdering.move(favEntries.map { it.key }, from, to).map { k -> favEntries.first { it.key == k } }
+        val order = AppOrdering.move(favEntries.map { it.key }, from, to)
+        prefs.favorites = AppOrdering.reorder(prefs.favorites, order)
+        favEntries = order.map { k -> favEntries.first { it.key == k } }
         // Move the *neighbour* rather than the focused cell so focus never detaches.
         val strip = favRow.strip
         val neighbour = strip.getChildAt(to)
