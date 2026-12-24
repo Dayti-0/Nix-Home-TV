@@ -53,7 +53,7 @@ class TileCell(context: Context, val entry: AppEntry?, kind: Int) : FrameLayout(
         addView(glow)
         addView(tile)
         addView(label)
-        val name = entry?.label ?: when (kind) { TileView.KIND_ADD -> "Ajouter"; TileView.KIND_ALL_APPS -> "Toutes les applis"; else -> "" }
+        val name = entry?.label ?: if (kind == TileView.KIND_ALL_APPS) "Toutes les applis" else ""
         tile.label = name
         label.text = name
         contentDescription = name

@@ -11,11 +11,8 @@ import com.auratv.launcher.apps.AppOrdering
 import com.auratv.launcher.util.dp
 import com.auratv.launcher.util.sizeDp
 
-/**
- * Grid of every visible app (built on demand, discarded on close).
- * [pickFavorites] = opened from the "+ Add" card: Select pins/unpins instead of launching.
- */
-class AllAppsOverlay(activity: MainActivity, private val pickFavorites: Boolean = false) : Overlay(activity) {
+/** Grid of every visible app (built on demand, discarded on close). */
+class AllAppsOverlay(activity: MainActivity) : Overlay(activity) {
 
     override val coversWallpaper = true
     private val grid = LinearLayout(ctx).apply {
@@ -32,8 +29,11 @@ class AllAppsOverlay(activity: MainActivity, private val pickFavorites: Boolean 
     private val hint = TextView(ctx).apply {
         sizeDp(14f); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.END
     }
-    private val title = TextView(ctx).apply { sizeDp(19f); typeface = Style.MEDIUM }
+    private val title = TextView(ctx).apply { text = "Toutes les applis"; sizeDp(19f); typeface = Style.MEDIUM }
     private val cells = ArrayList<TileCell>()
+    /** The app last selected and its position: the app menu closed over the grid comes back to it. */
+    private var lastKey: String? = null
+    private var lastIndex = 0
 
     override val root: View = FrameLayout(ctx).apply {
         addView(PanelBackdrop(ctx, 104f), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -59,8 +59,7 @@ class AllAppsOverlay(activity: MainActivity, private val pickFavorites: Boolean 
     }
 
     init {
-        title.text = if (pickFavorites) "Ajouter aux favoris" else "Toutes les applis"
-        hint.text = hintText
+        hint.text = HINT
         restyle()
         rebuild()
     }
@@ -77,10 +76,9 @@ class AllAppsOverlay(activity: MainActivity, private val pickFavorites: Boolean 
         val apps = AppOrdering.sortForAllApps(
             AppOrdering.visible(activity.repo.apps, p.hiddenSet(), p.showSystemApps), p.allAppsSort)
         count.text = "${apps.size}"
-        val focusedKey = (grid.findFocus() as? TileCell)?.entry?.key
+        val hadFocus = grid.findFocus() != null
         grid.removeAllViews()
         cells.clear()
-        val favs = p.favorites.toHashSet()
         val tw = Style.tileW(1)
         val th = Style.tileH(1)
         val gap = 30.dp
@@ -95,26 +93,22 @@ class AllAppsOverlay(activity: MainActivity, private val pickFavorites: Boolean 
                 })
             }
             val cell = activity.makeCell(e, tw, th, showLabel = true)
-            if (pickFavorites && e.key in favs) cell.label.text = "✓  " + e.label
-            cell.setOnClickListener {
-                if (pickFavorites) {
-                    val pinned = e.key in activity.prefs.favorites
-                    activity.setFavorite(e, !pinned)
-                    cell.label.text = if (!pinned) "✓  " + e.label else e.label
-                } else activity.launch(e, cell.tile)
-            }
+            cell.setOnClickListener { activity.launch(e, cell.tile) }
             cell.setOnLongClickListener { activity.openAppMenu(e, false); true }
-            cell.focusListener = { c, has -> if (has) c.whenLaidOut { if (c.hasFocus()) showFullName(c) } }
+            cell.focusListener = { c, has ->
+                if (has) {
+                    lastKey = e.key; lastIndex = i
+                    c.whenLaidOut { if (c.hasFocus()) showFullName(c) }
+                }
+            }
             cells.add(cell)
             row!!.addView(cell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 if (i % cols != 0) leftMargin = gap
             })
         }
         grid.setPadding(0, 0, 0, 60.dp)
-        if (focusedKey != null) cells.firstOrNull { it.entry?.key == focusedKey }?.requestFocus()
+        if (hadFocus) focusInitial()
     }
-
-    private val hintText get() = if (pickFavorites) "OK pour épingler ou retirer · Retour pour terminer" else "Maintenez OK ou appuyez sur ≡ pour les options"
 
     /** Names stay on one line with "…"; the header's right-hand slot shows a cut name in full. */
     private fun showFullName(c: TileCell) {
@@ -123,14 +117,22 @@ class AllAppsOverlay(activity: MainActivity, private val pickFavorites: Boolean 
             hint.text = full
             hint.setTextColor(Style.theme.text)
         } else {
-            hint.text = hintText
+            hint.text = HINT
             hint.setTextColor(Style.theme.textDim)
         }
     }
 
     fun focusedEntry(): AppEntry? = (grid.findFocus() as? TileCell)?.entry
 
-    override fun focusInitial() { cells.firstOrNull()?.requestFocus() }
+    /** The app selected last; if it is gone (hidden, uninstalled), the one that took its place. */
+    override fun focusInitial() {
+        val cell = cells.firstOrNull { it.entry?.key == lastKey } ?: cells.getOrNull(lastIndex.coerceAtMost(cells.size - 1))
+        cell?.requestFocus()
+    }
 
     override fun onThemeChanged() { restyle(); rebuild() }
+
+    private companion object {
+        const val HINT = "Maintenez OK ou appuyez sur ≡ pour les options"
+    }
 }

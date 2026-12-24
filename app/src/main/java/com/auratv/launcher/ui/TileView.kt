@@ -85,9 +85,9 @@ class TileView(context: Context) : View(context) {
                 if (!innerLabel) drawCentered(c, label, w, h, 0.15f)
             }
             else -> {
-                // Glass card for the "+ Add" and "Toutes les applis" actions.
+                // Glass card for the "Toutes les applis" action.
                 fill.color = Style.withAlpha(t.text, 22); c.drawRect(dst, fill)
-                if (kind == KIND_ADD) drawPlus(c, w, h) else drawGrid(c, w, h)
+                drawGrid(c, w, h)
             }
         }
         if (innerLabel && label.isNotEmpty()) {
@@ -121,16 +121,6 @@ class TileView(context: Context) : View(context) {
         text.typeface = Style.MEDIUM
         val s = TextUtils.ellipsize(s0, text, w * 0.86f, TextUtils.TruncateAt.END)
         c.drawText(s, 0, s.length, w / 2f, h / 2f + text.textSize / 3f, text)
-    }
-
-    private fun drawPlus(c: Canvas, w: Float, h: Float) {
-        stroke.color = Style.withAlpha(Style.theme.text, 220)
-        stroke.strokeWidth = 2.2f.dp
-        stroke.strokeCap = Paint.Cap.ROUND
-        val s = h * 0.17f
-        c.drawLine(w / 2 - s, h / 2, w / 2 + s, h / 2, stroke)
-        c.drawLine(w / 2, h / 2 - s, w / 2, h / 2 + s, stroke)
-        stroke.strokeCap = Paint.Cap.BUTT
     }
 
     private fun drawGrid(c: Canvas, w: Float, h: Float) {
@@ -181,6 +171,5 @@ class TileView(context: Context) : View(context) {
     companion object {
         const val KIND_APP = 0
         const val KIND_ALL_APPS = 1
-        const val KIND_ADD = 2
     }
 }

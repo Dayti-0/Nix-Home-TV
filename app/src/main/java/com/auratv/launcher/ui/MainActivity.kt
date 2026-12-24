@@ -848,6 +848,7 @@ class MainActivity : Activity() {
         val firstRealBind = favEntriesBefore.isEmpty() && favEntries.isNotEmpty()
         val focusedKey = if (firstRealBind) null else (currentFocus as? TileCell)?.let { cellKey(it) }
         val focusedRow = rowOf(currentFocus)
+        val focusedIndex = currentFocus?.let { focusedRow?.indexOf(it) } ?: -1
         val w = Style.favW(prefs.iconSize)
         val h = Style.favH(prefs.iconSize)
         val rw = Style.recentW(prefs.iconSize)
@@ -862,10 +863,8 @@ class MainActivity : Activity() {
             val k = prefix + e.key
             used.add(k)
             val existing = cellCache[k]
-            if (existing != null && existing.entry == e) {
-                (existing.parent as? ViewGroup)?.removeView(existing)
-                return existing
-            }
+            // Laissée dans sa rangée : setCells ne touche à rien si ce sont les mêmes cartes (la sélection ne bouge pas).
+            if (existing != null && existing.entry == e) return existing
             val c = if (inFav) makeCell(e, w, h, false) // the name is the big title above the rows
                 else makeCell(e, rw, rh, true, innerLabel = true)
             c.setOnClickListener { if (moveKey != null) endMove() else launch(e, c.tile) }
@@ -884,7 +883,6 @@ class MainActivity : Activity() {
             c.setOnClickListener { openAllApps() }
             favAllAppsCell = c
         }
-        (favAll.parent as? ViewGroup)?.removeView(favAll)
         favCells.add(favAll)
         favRow.setCells(favCells)
 
@@ -903,14 +901,14 @@ class MainActivity : Activity() {
         positionColumn()
         cellCache.keys.retainAll(used)
 
-        // Restore focus to the same app if it is still there.
+        // Restore focus to the same app if it is still there, otherwise to the card that took its place.
         if (overlays.isEmpty() && focusedKey != null) {
             val row = focusedRow?.takeIf { it.visibility == View.VISIBLE } ?: favRow
             val target = (0 until row.cellCount).mapNotNull { row.cellAt(it) }
                 .firstOrNull { cellKey(it) == focusedKey }
-            (target ?: favRow.cellAt(0))?.requestFocus()
+            (target ?: row.cellAt(focusedIndex.coerceAtMost(row.cellCount - 1)) ?: favRow.cellAt(0))?.requestFocus()
         } else if (firstRealBind && overlays.isNotEmpty()) {
-            lastHomeFocus = null // closing the overlay then focuses the first app, not "Ajouter"
+            lastHomeFocus = null // closing the overlay then focuses the first app, not "Toutes les applis"
         } else if (overlays.isEmpty() && (currentFocus == null || firstRealBind)) {
             // First run: the app list arrived after onCreate's initial focus attempt.
             favRow.post { if (overlays.isEmpty()) focusHome() }

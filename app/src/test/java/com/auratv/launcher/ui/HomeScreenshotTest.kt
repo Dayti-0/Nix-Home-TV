@@ -179,7 +179,6 @@ open class HomeScreenshotTest {
         assertTrue("pas de bannière d'appli floutée en grand", !all.filterIsInstance<HeroBackdrop>().single().hasImage)
         val appCells = ((focused(a) as TileCell).parent as android.view.ViewGroup).let { s -> (0 until s.childCount).map { s.getChildAt(it) as TileCell } }
         assertEquals(TileView.KIND_ALL_APPS, appCells.last().tile.kind)
-        assertTrue("plus de carte +", all.filterIsInstance<TileView>().none { it.kind == TileView.KIND_ADD })
         assertTrue(texts(a.window.decorView).none { it.equals("Utilisées récemment", true) })
         capture(a, "accueil-applis")
         repeat(appCells.size) { key(a, KeyEvent.KEYCODE_DPAD_RIGHT) }
