@@ -120,6 +120,8 @@ class PreviewPlayer(private val view: TextureView) : TextureView.SurfaceTextureL
                 }
                 false
             }
+            // Un direct ne finit pas : NixTV a coupé le flux. L'image du bandeau revient, au lieu d'une vidéo figée.
+            mp.setOnCompletionListener { p -> if (p === player) { stop(); onFailed?.invoke() } }
             mp.setOnErrorListener { p, what, extra ->
                 Log.w(TAG, "aperçu impossible ($what/$extra)")
                 if (p === player) { stop(); onFailed?.invoke() }
@@ -156,7 +158,7 @@ class PreviewPlayer(private val view: TextureView) : TextureView.SurfaceTextureL
         view.alpha = 0f
         val mp = player ?: run { surface?.release(); surface = null; return }
         player = null
-        try { mp.setOnInfoListener(null); mp.setOnErrorListener(null); mp.setOnPreparedListener(null) } catch (_: Exception) {}
+        try { mp.setOnInfoListener(null); mp.setOnErrorListener(null); mp.setOnPreparedListener(null); mp.setOnCompletionListener(null) } catch (_: Exception) {}
         // release() peut prendre quelques millisecondes : hors du fil principal.
         Bg.decode.execute { try { mp.reset(); mp.release() } catch (_: Exception) {} }
         surface?.release(); surface = null

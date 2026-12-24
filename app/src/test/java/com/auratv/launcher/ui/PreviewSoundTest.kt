@@ -148,6 +148,20 @@ class PreviewSoundTest {
         q.stop()
     }
 
+    @Test fun aStreamThatEndsLeavesNoFrozenPicture() {
+        val p = preview()
+        var failed = 0
+        p.onFailed = { failed++ }
+        firstImage(p)
+        idle(1200)
+        val request = audio.lastAudioFocusRequest
+        shadowOf(p.mediaPlayer!!).invokeCompletionListener() // NixTV a coupé le flux
+        assertFalse("lecteur libéré", p.isPlaying)
+        assertNull(p.currentUrl)
+        assertEquals("le bandeau reprend son image", 1, failed)
+        assertGivenBack(request)
+    }
+
     companion object {
         const val URL = "http://127.0.0.1:8765/apercu/jeton/100"
     }

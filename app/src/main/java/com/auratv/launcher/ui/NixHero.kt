@@ -93,7 +93,7 @@ internal class NixHero(
     }
 
     private fun applyBackdrop(cell: TileCell) {
-        if (!a.prefs.heroBackdrop) { backdrop.show(null, 0); return }
+        if (!a.prefs.heroBackdrop) { backdropKey = ""; backdrop.show(null, 0); return }
         val item = cell.media
         val key = item?.let { "nix:${it.key}:${it.backdrop.ifEmpty { it.image }}" } ?: "app:${keyOf(cell)}"
         if (key == backdropKey) return
@@ -103,7 +103,11 @@ internal class NixHero(
         if (item == null || (!item.isVod && item.backdrop.isEmpty())) { backdrop.show(null, Style.dur(300)); return }
         if (item.backdrop.isEmpty()) BlurCache.get(key)?.let { backdrop.show(it, Style.dur(450)); return }
         fun blurAndShow(src: Bitmap?) {
-            if (src == null) { if (backdropKey == key) backdrop.show(null, Style.dur(300)); return }
+            if (src == null) {
+                // Affiche pas encore là : la clé est oubliée, pour que le fond vienne quand elle arrive.
+                if (backdropKey == key) { backdropKey = ""; backdrop.show(null, Style.dur(300)) }
+                return
+            }
             Bg.decode.execute {
                 val b = SoftBlur.of(src)
                 Bg.main.post {

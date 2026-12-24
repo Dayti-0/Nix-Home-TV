@@ -56,12 +56,13 @@ class HeroBackdrop(context: Context) : FrameLayout(context) {
     fun show(b: Bitmap?, durationMs: Long) {
         if (b === current) return
         current = b
-        val old = layers[front]
         if (b == null) {
-            old.animate().alpha(0f).setDuration(durationMs).start()
+            // Les deux couches : au milieu d'un fondu, l'image d'avant est encore là, dessous.
+            for (l in layers) l.animate().alpha(0f).setDuration(durationMs).start()
             shade.animate().alpha(0f).setDuration(durationMs).withEndAction { if (current == null) shade.visibility = View.GONE }.start()
             return
         }
+        val old = layers[front]
         front = 1 - front
         val next = layers[front]
         next.animate().cancel()
@@ -73,7 +74,8 @@ class HeroBackdrop(context: Context) : FrameLayout(context) {
         if (durationMs <= 0L) {
             next.alpha = 1f; shade.alpha = 1f; old.alpha = 0f
         } else {
-            next.animate().alpha(1f).setDuration(durationMs).setInterpolator(Style.easeOut).withEndAction { old.alpha = 0f }.start()
+            next.animate().alpha(1f).setDuration(durationMs).setInterpolator(Style.easeOut)
+                .withEndAction { if (layers[front] === next) old.alpha = 0f }.start()
             shade.animate().alpha(1f).setDuration(durationMs).start()
         }
     }
