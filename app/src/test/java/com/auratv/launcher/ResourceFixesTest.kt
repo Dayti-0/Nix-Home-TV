@@ -54,8 +54,9 @@ class ResourceFixesTest {
         val uninstalled = TileFiles.name(entry("com.gone.app", 1L), 300, 225, 4)
         val legacy = "com.google.youtube~1a2b3c.png"
         val junk = "partial.tmp"
-        val out = TileFiles.prunable(listOf(keepFav, keepRecent, keepYt, oldVersion, oldStyle, uninstalled, legacy, junk), live)
-        assertEquals(setOf(oldVersion, oldStyle, uninstalled, legacy, junk), out.toSet())
+        val cut = "$keepFav.part" // télé éteinte à la prise pendant l'écriture
+        val out = TileFiles.prunable(listOf(keepFav, keepRecent, keepYt, oldVersion, oldStyle, uninstalled, legacy, junk, cut), live)
+        assertEquals(setOf(oldVersion, oldStyle, uninstalled, legacy, junk, cut), out.toSet())
     }
 
     @Test fun diskBudgetDeletesOldestFirstAndOnlyWhenOver() {

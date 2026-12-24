@@ -18,8 +18,8 @@ import android.util.Log
 import android.util.LruCache
 import com.auratv.launcher.R
 import com.auratv.launcher.util.Bg
+import com.auratv.launcher.util.replaceSafely
 import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Renders a 16:9 tile bitmap for every app — the app's TV banner when it has one, otherwise a
@@ -100,7 +100,7 @@ class TileCache(private val ctx: Context) {
             // favourites and recents show the same app at different sizes.
             val gen = TileFiles.generation(e.updatedAt, STYLE)
             dir.listFiles()?.filter { TileFiles.isStale(it.name, e.packageName, gen) }?.forEach { it.delete() }
-            FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            f.replaceSafely { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } catch (_: Exception) {}
         return bmp
     }

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Process
 import android.util.LruCache
 import com.auratv.launcher.util.Bg
+import com.auratv.launcher.util.replaceSafely
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -75,7 +76,7 @@ class NixImages(private val ctx: Context) {
         val f = File(diskDir, sha1(url))
         if (f.exists() && System.currentTimeMillis() - f.lastModified() in 0 until REFRESH_MS) return f.readBytes()
         val fresh = try { fetch(url) } catch (_: Exception) { null }
-        if (fresh != null) { try { f.writeBytes(fresh) } catch (_: Exception) {}; return fresh }
+        if (fresh != null) { try { f.replaceSafely { it.write(fresh) } } catch (_: Exception) {}; return fresh }
         return if (f.exists()) f.readBytes() else null
     }
 

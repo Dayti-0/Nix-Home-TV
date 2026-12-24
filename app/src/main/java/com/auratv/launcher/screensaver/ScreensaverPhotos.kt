@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Log
 import com.auratv.launcher.settings.Prefs
+import com.auratv.launcher.util.replaceSafely
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -93,7 +94,7 @@ object ScreensaverPhotos {
                     out.put(JSONObject().put("file", name).put("title", p.title).put("credit", p.credit))
                 }
                 if (out.length() > 0) {
-                    index(app).writeText(out.toString())
+                    index(app).replaceSafely { it.write(out.toString().toByteArray()) }
                     d.listFiles()?.forEach { if (it.name != "index.json" && it.name !in keep) it.delete() }
                     prefs.screensaverFetchedAt = System.currentTimeMillis()
                     prefs.screensaverFetchedSource = source

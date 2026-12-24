@@ -1,5 +1,7 @@
 package com.auratv.launcher.apps
 
+import com.auratv.launcher.util.PARTIAL_SUFFIX
+
 /**
  * Disk-cache file naming for [TileCache]. Pure (unit tested).
  *
@@ -20,12 +22,13 @@ object TileFiles {
     /**
      * Files to delete after an app scan. [live] maps each installed package to its current generation.
      * Removes apps uninstalled while Aura wasn't running (no PACKAGE_REMOVED reached it), apps whose
-     * stale renders were never replaced (e.g. hidden apps after a style bump), and unknown files.
+     * stale renders were never replaced (e.g. hidden apps after a style bump), renders cut half-way (TV switched
+     * off at the plug) and unknown files.
      */
     fun prunable(fileNames: List<String>, live: Map<String, String>): List<String> = fileNames.filter { n ->
         val pkg = n.substringBefore('~')
         val gen = live[pkg]
-        gen == null || isStale(n, pkg, gen)
+        gen == null || n.endsWith(PARTIAL_SUFFIX) || isStale(n, pkg, gen)
     }
 
     data class Info(val name: String, val bytes: Long, val modified: Long)
