@@ -30,7 +30,7 @@ class TileView(context: Context) : View(context) {
         set(v) { field = v; invalidate() }
     var kind = KIND_APP
         set(v) { field = v; invalidate() }
-    /** Recently-used style: the name sits inside the card over a soft bottom fade. */
+    /** The name sits inside the card over a soft bottom fade. */
     var innerLabel = false
         set(v) { field = v; invalidate() }
     var focusRingColor: Int? = null
@@ -146,7 +146,7 @@ class TileView(context: Context) : View(context) {
         c.drawPath(path, fill)
     }
 
-    /** The Recently Used style draws the name inside the card: true when it is cut with "…". */
+    /** With [innerLabel], the name is drawn inside the card: true when it is cut with "…". */
     fun isLabelTruncated(): Boolean {
         if (!innerLabel || width == 0) return false
         text.textSize = height * 0.155f

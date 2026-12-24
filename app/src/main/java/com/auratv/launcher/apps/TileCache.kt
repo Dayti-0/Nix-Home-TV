@@ -97,7 +97,7 @@ class TileCache(private val ctx: Context) {
         val bmp = render(e, w, h) ?: return null
         try {
             // Remove stale renders of this package (older versions / styles). Other sizes stay:
-            // favourites and recents show the same app at different sizes.
+            // favourites and the other rows show the same app at different sizes.
             val gen = TileFiles.generation(e.updatedAt, STYLE)
             dir.listFiles()?.filter { TileFiles.isStale(it.name, e.packageName, gen) }?.forEach { it.delete() }
             f.replaceSafely { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }

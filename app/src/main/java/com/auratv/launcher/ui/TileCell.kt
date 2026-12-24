@@ -60,7 +60,7 @@ class TileCell(context: Context, val entry: AppEntry?, kind: Int) : FrameLayout(
         applyTheme()
     }
 
-    /** [innerLabel]: name drawn inside the card (Recently Used); otherwise below it (Favourites). */
+    /** [innerLabel]: name drawn inside the card (Autres applis, Toutes les applis); otherwise below it. */
     fun bindSize(w: Int, h: Int, showLabel: Boolean, innerLabel: Boolean = false) {
         showOuterLabel = showLabel && !innerLabel
         artW = w; artH = h
@@ -112,7 +112,7 @@ class TileCell(context: Context, val entry: AppEntry?, kind: Int) : FrameLayout(
         }.start()
     }
 
-    /** True when the app's name is shown cut with "…" (below the card, or inside it for recents). */
+    /** True when the app's name is shown cut with "…" (below the card, or inside it). */
     fun isNameTruncated(): Boolean {
         if (tile.innerLabel) return tile.isLabelTruncated()
         val w = label.width - label.paddingLeft - label.paddingRight

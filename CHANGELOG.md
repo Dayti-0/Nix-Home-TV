@@ -1,5 +1,18 @@
 # Changelog
 
+## À venir
+
+Dans `main`, pas encore publié : les télés gardent la 1.0.25 jusqu’à la prochaine version. Contrat NixTV inchangé.
+
+- **La sélection reste en place** : dans Toutes les applis, fermer le menu d’une appli ne ramène plus à la première, et masquer ou désinstaller une appli passe à celle qui prend sa place. Sur l’accueil, la carte sélectionnée ne saute plus un instant quand la liste des applis se met à jour.
+- **Grand fond** : plus d’image restée en dessous après un film, d’affiche qui n’apparaît pas quand elle arrive tard, ni de dernière image figée quand le flux d’un aperçu s’arrête.
+- **Favoris** : une appli mise à jour ou désactivée un moment retrouve sa place au lieu de disparaître des favoris.
+- **Accueil de Google mis en pause** : « Remettre l’accueil de la télé » reste disponible après une réinitialisation ou la restauration d’une sauvegarde.
+- **Mise à jour coupée** (Wi-Fi perdu pendant le téléchargement) : nouvel essai après 15 minutes au lieu de 6 heures.
+- **Télé débranchée pendant l’enregistrement d’une image** : plus de fichier coupé en deux gardé pour toujours.
+- **Météo** : sous la date (à côté, une longue date la faisait passer sous les boutons), avec la plus basse et la plus haute température du jour ; « Ciel dégagé » la nuit au lieu de « Ensoleillé ».
+- **Place libre** dans Paramètres → Système : ce qui reste sur la télé, avec un avertissement en dessous de 500 Mo ; OK ouvre le stockage de la télé.
+
 ## 1.0.25 — Un vrai fond, aperçu des matchs (2026-12-12)
 
 Code de version 125. Contrat NixTV 3.1 (aperçu des matchs, avec NixTV 3.0.69) ; avec un NixTV plus ancien, tout marche comme avant, sans aperçu sur les matchs.

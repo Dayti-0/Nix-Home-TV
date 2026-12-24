@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * The screensaver's photo cache: today's (and recent days') photos from the chosen feed, kept in
  * app storage so the screensaver starts instantly and still works offline. Refreshed at most every
- * [REFRESH_MS], off the UI thread. This is the only place Aura uses the network.
+ * [REFRESH_MS], off the UI thread.
  */
 object ScreensaverPhotos {
 
