@@ -34,6 +34,8 @@ object AutoUpdate {
     // it through GitHub's redirect for renamed repositories; this one asks the new name directly.
     private const val LATEST = "https://api.github.com/repos/Dayti-0/Nix-Home-TV/releases/latest"
     private const val EVERY_MS = 6 * 60 * 60_000L
+    /** Après un téléchargement coupé, pas de nouvel essai automatique avant ce délai. */
+    private const val RETRY_MS = 15 * 60_000L
     private const val MAX_APK = 40L * 1024 * 1024
     internal const val EXTRA_VERSION = "version"
     internal const val EXTRA_RESCUE = "secours"
@@ -45,6 +47,12 @@ object AutoUpdate {
     /** Confirmation demandée par Android : montrée dès que l'accueil est à l'écran. */
     private var pending: Intent? = null
     private var homeShown = false
+
+    /** Heure (depuis l'allumage) du dernier téléchargement coupé, ou null. */
+    @Volatile private var cutAt: Long? = null
+
+    /** Fichier reçu en entier mais refusé (empreinte, autre appli…) : le retélécharger tout de suite n'y changerait rien. */
+    private class Refused(message: String) : IOException(message)
 
     class Release(val version: String, val apk: String, val sha256: String)
 
@@ -89,29 +97,40 @@ object AutoUpdate {
         text.trim().split(Regex("\\s+")).first().lowercase().takeIf { it.matches(Regex("[0-9a-f]{64}")) }
 
     /**
+     * C'est le moment de chercher : rien depuis l'allumage ([uptimeMs]) ou depuis 6 h, et pas de téléchargement coupé
+     * il y a moins de 15 min ([sinceCutMs]). [last] : dernière recherche menée au bout.
+     */
+    internal fun isDue(now: Long, last: Long, uptimeMs: Long, sinceCutMs: Long? = null): Boolean =
+        (sinceCutMs == null || sinceCutMs >= RETRY_MS) && (last < now - uptimeMs || now - last !in 0..EVERY_MS)
+
+    /**
      * Cherche une mise à jour si c'est le moment (premier passage depuis l'allumage, ou 6 h écoulées).
-     * Rien n'est noté tant que GitHub n'a pas répondu : hors ligne, on réessaie au retour du réseau.
+     * Rien n'est noté tant que GitHub n'a pas répondu (hors ligne, on réessaie au retour du réseau) ni tant que la
+     * version trouvée n'est pas arrivée entière.
      * [manual] : demandée dans les paramètres, toujours faite et commentée par un message.
      */
     fun checkIfDue(ctx: Context, p: Prefs, manual: Boolean = false) {
-        val now = System.currentTimeMillis()
-        val last = p.updateCheckedAt
-        val due = last < now - SystemClock.elapsedRealtime() || now - last !in 0..EVERY_MS
+        val uptime = SystemClock.elapsedRealtime()
+        val due = isDue(System.currentTimeMillis(), p.updateCheckedAt, uptime, cutAt?.let { uptime - it })
         if (!manual && (BuildConfig.DEBUG || !p.autoUpdate || !due)) return
         if (!running.compareAndSet(false, true)) return
         val app = ctx.applicationContext
         fun say(msg: String) { if (manual) Bg.main.post { Toast.makeText(app, msg, Toast.LENGTH_LONG).show() } }
         Bg.net.execute {
             try {
-                val release = JSONObject(get(LATEST))
-                p.updateCheckedAt = System.currentTimeMillis()
-                val r = newer(release, BuildConfig.VERSION_NAME, if (manual) "" else p.updateSkip)
+                fun done() { p.updateCheckedAt = System.currentTimeMillis(); cutAt = null }
+                val r = newer(JSONObject(get(LATEST)), BuildConfig.VERSION_NAME, if (manual) "" else p.updateSkip)
                 if (r == null) {
+                    done()
                     for (d in listOf(DIR, RESCUE_DIR)) File(app.cacheDir, d).deleteRecursively()
                     say("NixTV Home est à jour (${BuildConfig.VERSION_NAME})")
                     return@execute
                 }
-                val apk = fetch(app, r, DIR)
+                val apk = try { fetch(app, r, DIR) } catch (e: Refused) { done(); throw e } catch (e: IOException) {
+                    cutAt = SystemClock.elapsedRealtime()
+                    throw e
+                }
+                done()
                 Bg.main.post { if (manual || homeShown) Toast.makeText(app, "Mise à jour de NixTV Home vers ${r.version}…", Toast.LENGTH_LONG).show() }
                 install(app, apk, r.version)
             } catch (e: Exception) {
@@ -151,18 +170,18 @@ object AutoUpdate {
         val dir = File(ctx.cacheDir, dirName).apply { mkdirs() }
         val apk = File(dir, "NixTVHome-${r.version}.apk")
         dir.listFiles()?.forEach { if (it != apk) it.delete() }
-        val expected = parseSha256(get(r.sha256)) ?: throw IOException("empreinte illisible")
+        val expected = parseSha256(get(r.sha256)) ?: throw Refused("empreinte illisible")
         if (!apk.isFile || sha256(apk) != expected) {
             val part = File(dir, apk.name + ".part")
             download(r.apk, part)
-            if (sha256(part) != expected) { part.delete(); throw IOException("empreinte différente") }
+            if (sha256(part) != expected) { part.delete(); throw Refused("empreinte différente") }
             if (!part.renameTo(apk)) throw IOException("écriture impossible")
         }
         @Suppress("DEPRECATION")
-        val info = ctx.packageManager.getPackageArchiveInfo(apk.path, 0) ?: throw IOException("APK illisible")
+        val info = ctx.packageManager.getPackageArchiveInfo(apk.path, 0) ?: throw Refused("APK illisible")
         @Suppress("DEPRECATION")
         val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-        if (info.packageName != ctx.packageName || code <= BuildConfig.VERSION_CODE) throw IOException("APK inattendu")
+        if (info.packageName != ctx.packageName || code <= BuildConfig.VERSION_CODE) throw Refused("APK inattendu")
         return apk
     }
 
@@ -243,7 +262,7 @@ object AutoUpdate {
                         val n = input.read(buf)
                         if (n < 0) break
                         total += n
-                        if (total > MAX_APK) throw IOException("APK trop gros")
+                        if (total > MAX_APK) throw Refused("APK trop gros")
                         out.write(buf, 0, n)
                     }
                 }
