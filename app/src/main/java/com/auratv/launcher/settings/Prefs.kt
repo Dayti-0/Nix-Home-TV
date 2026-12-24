@@ -13,7 +13,7 @@ import kotlin.reflect.KProperty
 class Prefs(context: Context) {
     val sp: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    private val backupTypes = mutableMapOf("bg_solid_062" to "b", "bg_photo_125" to "b")
+    private val backupTypes = mutableMapOf("bg_solid_062" to "b", KEY_PHOTO_BACKGROUND to "b")
 
     // Wallpaper
     var wallpaperType by str("wp_type", TYPE_IMAGE)
@@ -106,8 +106,8 @@ class Prefs(context: Context) {
      * Propre à la télé : pas dans la sauvegarde.
      */
     var pausedHomes: List<String>
-        get() = sp.getString("paused_homes", "").orEmpty().split('\n').filter { it.isNotEmpty() }
-        set(v) { sp.edit().putString("paused_homes", v.distinct().joinToString("\n")).apply() }
+        get() = sp.getString(KEY_PAUSED_HOMES, "").orEmpty().split('\n').filter { it.isNotEmpty() }
+        set(v) { sp.edit().putString(KEY_PAUSED_HOMES, v.distinct().joinToString("\n")).apply() }
 
     /** Mise à jour automatique depuis GitHub (au démarrage de la télé, puis toutes les 6 h). */
     var autoUpdate by bool("auto_update", true)
@@ -171,8 +171,15 @@ class Prefs(context: Context) {
         return n
     }
 
+    /**
+     * Tout revient par défaut, sauf les accueils de la télé mis en pause : oubliés, « Remettre l’accueil de la télé »
+     * ne saurait plus lesquels rallumer.
+     */
     fun resetAll() {
-        sp.edit().clear().apply()
+        val paused = pausedHomes
+        // Le fond par défaut est déjà la photo de la 1.0.25 : ne pas l'imposer de nouveau au prochain démarrage.
+        sp.edit().clear().putBoolean(KEY_PHOTO_BACKGROUND, true).apply()
+        if (paused.isNotEmpty()) pausedHomes = paused
     }
 
     // ---------- delegates ----------
@@ -226,10 +233,14 @@ class Prefs(context: Context) {
         const val TYPE_SOLID = "solid"
         /** Fond de l'accueil depuis 1.0.25 : photo immobile, légèrement floutée (l'aurore, sombre en bas sous les rangées). */
         const val DEFAULT_WALLPAPER = "asset:aurora.jpg"
+        /** Le fond photo de la 1.0.25 a été mis en place une fois (un autre fond choisi depuis reste). */
+        const val KEY_PHOTO_BACKGROUND = "bg_photo_125"
+        private const val KEY_PAUSED_HOMES = "paused_homes"
         /** This TV's own state: never written to a backup, kept as it is by a restore. */
         private val DEVICE_KEYS = setOf("known_apps", "wp_last_change", "redirect_log", "launch_history", "last_launched",
             "update_checked_at", "update_skip", "profile_applied_v1", "profile_label", "home_step_started",
-            "asked_wifi_name", "asked_wifi_name_precise", "asked_wifi_location_on", "last_version_started")
+            "asked_wifi_name", "asked_wifi_name_precise", "asked_wifi_location_on", "last_version_started",
+            "wifi_name_answered", "wifi_location_answered", "home_prompt_adb_offered", "home_takeover_waiting", KEY_PAUSED_HOMES)
 
         /** Multiplier for UI animation durations: Relaxed, Normal, Quick, Off. */
         val UI_ANIM_FACTORS = floatArrayOf(1.4f, 1.0f, 0.65f, 0f)

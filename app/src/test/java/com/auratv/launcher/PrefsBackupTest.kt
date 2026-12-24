@@ -52,4 +52,32 @@ class PrefsBackupTest {
         assertEquals(null, update.updateNotice(p, "1.0.9")) // retour en arrière : pas de « mise à jour »
         assertFalse("propre à la télé", p.toJson().getJSONObject("values").has(update.KEY_LAST_VERSION))
     }
+
+    @Test fun thePausedTvHomeSurvivesARestoreAndAReset() {
+        val p = Prefs(RuntimeEnvironment.getApplication())
+        val before = p.toJson()
+        p.pausedHomes = listOf("com.google.android.tvlauncher", "tv.fabricant.accueil")
+        p.homePromptAdbOffered = true
+        p.favorites = listOf("a/A")
+        assertFalse("propre à la télé", p.toJson().getJSONObject("values").has("paused_homes"))
+
+        p.restoreJson(before)
+        assertTrue(p.favorites.isEmpty())
+        assertEquals("sans cette liste, l'accueil de la télé ne pourrait plus être rallumé",
+            listOf("com.google.android.tvlauncher", "tv.fabricant.accueil"), p.pausedHomes)
+        assertTrue(p.homePromptAdbOffered)
+
+        p.themeId = "warm"
+        p.resetAll()
+        assertEquals("nixtv", p.themeId)
+        assertEquals(listOf("com.google.android.tvlauncher", "tv.fabricant.accueil"), p.pausedHomes)
+    }
+
+    @Test fun aBackgroundChosenAfterAResetIsNotReplacedAtTheNextStart() {
+        val p = Prefs(RuntimeEnvironment.getApplication())
+        p.resetAll()
+        assertEquals("la photo est déjà le fond par défaut", Prefs.TYPE_IMAGE, p.wallpaperType)
+        assertTrue("déjà en place : le démarrage suivant ne remet pas la photo", p.sp.getBoolean(Prefs.KEY_PHOTO_BACKGROUND, false))
+        assertTrue(p.pausedHomes.isEmpty())
+    }
 }

@@ -148,10 +148,10 @@ class MainActivity : Activity() {
         com.auratv.launcher.settings.DeviceProfile.applyOnce(this, prefs)
         // 1.0.25 (demande du 12/12/2026) : un vrai fond, une photo immobile légèrement floutée, au lieu du fond uni
         // que la 0.6.2 imposait (et de la couleur de l'appli sélectionnée). Une fois ; un autre fond reste au choix.
-        if (!prefs.sp.getBoolean("bg_photo_125", false)) {
+        if (!prefs.sp.getBoolean(Prefs.KEY_PHOTO_BACKGROUND, false)) {
             prefs.wallpaperType = Prefs.TYPE_IMAGE
             prefs.wallpaperId = Prefs.DEFAULT_WALLPAPER
-            prefs.sp.edit().putBoolean("bg_photo_125", true).apply()
+            prefs.sp.edit().putBoolean(Prefs.KEY_PHOTO_BACKGROUND, true).apply()
         }
         resources.configuration.let { builtDensityDpi = it.densityDpi; builtWidthDp = it.screenWidthDp; builtHeightDp = it.screenHeightDp }
 
@@ -1313,6 +1313,8 @@ class MainActivity : Activity() {
 
     fun resetAll() {
         prefs.resetAll()
+        // Tout de suite, pas au prochain démarrage : il écraserait les animations choisies entre-temps.
+        com.auratv.launcher.settings.DeviceProfile.applyOnce(this, prefs)
         prefs.favorites = AppOrdering.seedFavorites(repo.apps)
         prefs.favoritesSeeded = true
         prefs.knownApps = repo.apps.map { it.key }
