@@ -77,6 +77,7 @@ class MainActivity : Activity() {
     private lateinit var heroDesc: TextView
     private lateinit var heroProgress: ProgressLine
     private lateinit var weatherText: TextView
+    private lateinit var dateColumn: LinearLayout
     private lateinit var favHeader: TextView
     private lateinit var channelsHeader: TextView
     private lateinit var channelsRow: HomeRow
@@ -424,12 +425,17 @@ class MainActivity : Activity() {
             addView(clock, LinearLayout.LayoutParams(wrap(), wrap()))
             addView(ampm, LinearLayout.LayoutParams(wrap(), wrap()).apply { leftMargin = 6.dp; bottomMargin = 6.dp })
             addView(clockDivider, LinearLayout.LayoutParams(1.dp, 22.dp).apply { leftMargin = 16.dp; rightMargin = 16.dp; bottomMargin = 4.dp })
-            addView(date, LinearLayout.LayoutParams(wrap(), wrap()).apply { bottomMargin = 7.dp })
-            weatherText = TextView(this@MainActivity).apply {
-                sizeDp(12f); typeface = Style.MEDIUM; letterSpacing = 0.12f; includeFontPadding = false
-                visibility = View.GONE
+            // La météo sous la date : à côté, une longue date la faisait passer sous les boutons de droite.
+            dateColumn = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(date, LinearLayout.LayoutParams(wrap(), wrap()))
+                weatherText = TextView(this@MainActivity).apply {
+                    sizeDp(12f); typeface = Style.MEDIUM; letterSpacing = 0.06f; includeFontPadding = false
+                    visibility = View.GONE
+                }
+                addView(weatherText, LinearLayout.LayoutParams(wrap(), wrap()).apply { topMargin = 5.dp })
             }
-            addView(weatherText, LinearLayout.LayoutParams(wrap(), wrap()).apply { leftMargin = 18.dp; bottomMargin = 7.dp })
+            addView(dateColumn, LinearLayout.LayoutParams(wrap(), wrap()).apply { bottomMargin = 7.dp })
         }
         val topLeft = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -761,6 +767,8 @@ class MainActivity : Activity() {
         val w = com.auratv.launcher.weather.Weather.label(prefs)
         weatherText.text = w
         weatherText.visibility = if (w.isEmpty()) View.GONE else View.VISIBLE
+        dateColumn.baselineAlignedChildIndex = if (w.isEmpty()) 0 else 1 // la ligne du bas, à la hauteur des chiffres de l'heure
+        clockDivider.visibility = if (prefs.showClock && (prefs.showDate || w.isNotEmpty())) View.VISIBLE else View.GONE
     }
 
     /** Météo si elle date ; [force] : ville changée dans les paramètres, nouvelle météo tout de suite. */
@@ -796,11 +804,11 @@ class MainActivity : Activity() {
         date.setTextColor(Style.withAlpha(t.text, 215))
         date.visibility = if (prefs.showDate) View.VISIBLE else View.GONE
         clockDivider.setBackgroundColor(Style.withAlpha(t.text, 90))
-        clockDivider.visibility = if (prefs.showDate && prefs.showClock) View.VISIBLE else View.GONE
         heroTitle.setTextColor(t.text)
         heroMeta.setTextColor(Style.withAlpha(t.text, 225))
         heroDesc.setTextColor(Style.withAlpha(t.text, 190))
         weatherText.setTextColor(Style.withAlpha(t.text, 215))
+        updateWeather()
         heroProgress.invalidate()
         heroBackdrop.onThemeChanged()
         heroBackdrop.visibility = if (prefs.heroBackdrop) View.VISIBLE else View.GONE

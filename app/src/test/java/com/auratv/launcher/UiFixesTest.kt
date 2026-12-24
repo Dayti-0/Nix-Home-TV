@@ -43,6 +43,20 @@ class UiFixesTest {
         } finally { java.util.TimeZone.setDefault(tz) }
     }
 
+    // ---- Paramètres → Système → Place libre
+
+    @Test fun freeSpaceReadsNaturally() {
+        assertEquals("0 Mo", com.auratv.launcher.util.frenchSize(0))
+        assertEquals("499 Mo", com.auratv.launcher.util.frenchSize(499_999_999))
+        assertEquals("999 Mo", com.auratv.launcher.util.frenchSize(999_999_999))
+        assertEquals("1,0 Go", com.auratv.launcher.util.frenchSize(1_049_000_000))
+        assertEquals("5,3 Go", com.auratv.launcher.util.frenchSize(5_390_000_000))
+        assertEquals("23 Go", com.auratv.launcher.util.frenchSize(23_900_000_000))
+        assertEquals("1,2 Go sur 5,3 Go", com.auratv.launcher.util.Storage(1_290_000_000, 5_390_000_000).label)
+        assertTrue(com.auratv.launcher.util.Storage(499_000_000, 5_390_000_000).low)
+        assertTrue(!com.auratv.launcher.util.Storage(500_000_000, 5_390_000_000).low)
+    }
+
     @Test fun weatherPlaceNamesTheTownFoundWithoutRepeats() {
         val r = org.json.JSONObject("""{"name":"Valence","admin1":"Auvergne-Rhône-Alpes","country":"France","latitude":44.9,"longitude":4.9}""")
         assertEquals("Valence, Auvergne-Rhône-Alpes, France", com.auratv.launcher.weather.Weather.place(r))

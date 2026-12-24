@@ -567,7 +567,7 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
             Toggle("Son de l’aperçu", "Le son de la chaîne arrive en douceur avec l’image",
                 { p.nixPreviewSound }, { p.nixPreviewSound = it; activity.previewSoundChanged() }),
             Action("Météo", p.weatherPlace.takeIf { p.weatherCity.isNotEmpty() && it.isNotEmpty() && p.weatherResolvedCity == p.weatherCity }
-                ?.let { "Lieu trouvé\u00A0: $it" } ?: "Ville affichée à côté de la date (Open-Meteo, sans compte)",
+                ?.let { "Lieu trouvé\u00A0: $it" } ?: "Ville affichée sous la date (Open-Meteo, sans compte)",
                 value = p.weatherCity.ifEmpty { "Désactivée" }) {
                 activity.openOverlay(TextInputOverlay(activity, "Ville pour la météo",
                     "Exemple\u00A0: Lyon. Laissez vide pour masquer la météo.", p.weatherCity) { city ->
@@ -584,6 +584,13 @@ class SettingsPanel(activity: MainActivity) : Overlay(activity) {
         val items = ArrayList<Item>()
         val fire = HomeRedirect.isFireOs(ctx)
         items += Action(if (fire) "Réglages Fire TV" else "Réglages de la télé", "Réseau, image, son, applis…", icon = R.drawable.ic_system) { activity.openSystemSettings() }
+        // Télé pleine : la première cause des applis qui ne se mettent plus à jour.
+        com.auratv.launcher.util.Storage.read()?.let { s ->
+            items += Action("Place libre", if (s.low) "Presque pleine\u00A0: désinstallez des applis, sinon les mises à jour peuvent échouer"
+                else "Ouvre le stockage de la télé\u00A0: ce qui prend de la place", value = s.label) {
+                activity.openSystemSettings(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+            }
+        }
         if (fire) items += Nav("Touche Accueil", { homeButtonSummary() }) { push(homeButtonPage()) }
         else items += Action("Faire de NixTV Home l’écran d’accueil",
             if (DefaultHome.isAuraHome(ctx)) "C’est fait\u00A0: la touche Accueil ouvre NixTV Home" else "Pour que la touche Accueil ouvre NixTV Home") { activity.homePrompt.offer() }

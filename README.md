@@ -34,7 +34,8 @@ fictifs.*
   confirmation sur Android 12+ ; Android demande une fois d’autoriser NixTV Home à installer des applis).
   Si NixTV Home plante, une recherche part aussitôt hors de l’accueil : une version corrigée arrive
   même si l’accueil plantait à chaque ouverture. Le dernier plantage de la version installée est affiché dans Paramètres → À propos.
-- **Météo discrète** à côté de la date (Paramètres → NixTV → Météo ; Open-Meteo, sans compte).
+- **Météo discrète** sous la date, avec les températures du jour (Paramètres → NixTV → Météo ; Open-Meteo, sans compte).
+- **Place libre** de la télé dans Paramètres → Système : une télé pleine refuse les mises à jour des applis.
 - **En français**, heure sur 24 h.
 - **Léger** : vues Android de base, sans AndroidX ni Compose ; APK d’environ 1,4 Mo.
 

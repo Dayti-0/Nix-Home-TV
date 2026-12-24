@@ -521,6 +521,46 @@ open class HomeScreenshotTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun systemPageShowsTheFreeSpaceAndOpensTheTvStorage() {
+        tvMode()
+        installApp("org.exemple.films", "Films Plus")
+        // Blocs de 4 096 octets : 5,3 Go en tout, 1,2 Go libres.
+        org.robolectric.shadows.ShadowStatFs.registerStats(android.os.Environment.getDataDirectory(), 1_300_000, 310_000, 300_000)
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(1500)
+        a.openSettings(); settle(900)
+        views(a.window.decorView).filterIsInstance<android.widget.TextView>().single { it.text == "Système" && it.isShown }
+            .let { (it.parent as View).performClick() }
+        settle(900)
+        val row = views(a.window.decorView).filterIsInstance<MenuRow>().single { it.title.text.toString() == "Place libre" }
+        assertEquals("1,2 Go sur 5,3 Go", row.value.text.toString())
+        row.performClick()
+        assertEquals(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS, shadowOf(a).nextStartedActivity.action)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun aLongDateAndWeatherStayClearOfTheButtons() {
+        tvMode()
+        installApp("org.exemple.films", "Films Plus")
+        com.auratv.launcher.nixtv.NixClock.now = { FakeNixProvider.NOW - 61L * 86_400_000 } // mercredi 30 septembre
+        com.auratv.launcher.settings.Prefs(ctx).apply {
+            weatherCity = "Lyon"; weatherResolvedCity = "Lyon"; weatherTemp = -12; weatherCode = 45
+            weatherMin = -12; weatherMax = -10; weatherFetchedAt = System.currentTimeMillis()
+        }
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val a = controller.get()
+        settle(1500)
+        val all = views(a.window.decorView)
+        fun left(v: View) = IntArray(2).also(v::getLocationInWindow)[0]
+        val buttons = all.filterIsInstance<ChipButton>().filter { it.isShown }.minOf(::left)
+        for (text in listOf("mercredi  30 septembre", "-12°  ·  Brouillard  ·  de -12° à -10°")) {
+            val v = all.filterIsInstance<android.widget.TextView>().single { it.isShown && it.text.toString() == text }
+            assertTrue("« $text » finit à ${left(v) + v.width}, les boutons commencent à $buttons", left(v) + v.width < buttons)
+        }
+        controller.pause().stop().destroy()
+    }
+
     @Test fun appsButtonRequestOpensAllApps() {
         tvMode()
         installApp("org.exemple.films", "Films Plus")
