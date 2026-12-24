@@ -2,7 +2,7 @@ name: Build and test
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/project-thread-jrqowc]
   pull_request:
 
 jobs:
@@ -22,7 +22,7 @@ jobs:
       - name: Install Android platform 36
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
       - name: Unit tests and debug build
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug assembleRelease
       - name: Check the tools
         run: |
           python3 -m py_compile tools/aura-setup tools/tv-cleanup tools/*.py
