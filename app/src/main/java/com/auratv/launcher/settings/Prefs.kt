@@ -59,6 +59,11 @@ class Prefs(context: Context) {
     var weatherLon by float("weather_lon", 0f)
     var weatherTemp by int("weather_temp", 0)
     var weatherCode by int("weather_code", -1)
+    /** Il fait jour dans cette ville (« Ensoleillé » le jour, « Ciel dégagé » la nuit). */
+    var weatherDay by bool("weather_day", true)
+    /** Températures la plus basse et la plus haute du jour ; [NO_TEMP] tant qu'on ne les a pas reçues. */
+    var weatherMin by int("weather_min", NO_TEMP)
+    var weatherMax by int("weather_max", NO_TEMP)
     var weatherFetchedAt by long("weather_at", 0L)
 
     // Home & apps
@@ -236,6 +241,7 @@ class Prefs(context: Context) {
         /** Le fond photo de la 1.0.25 a été mis en place une fois (un autre fond choisi depuis reste). */
         const val KEY_PHOTO_BACKGROUND = "bg_photo_125"
         private const val KEY_PAUSED_HOMES = "paused_homes"
+        const val NO_TEMP = Int.MIN_VALUE
         /** This TV's own state: never written to a backup, kept as it is by a restore. */
         private val DEVICE_KEYS = setOf("known_apps", "wp_last_change", "redirect_log", "launch_history", "last_launched",
             "update_checked_at", "update_skip", "profile_applied_v1", "profile_label", "home_step_started",

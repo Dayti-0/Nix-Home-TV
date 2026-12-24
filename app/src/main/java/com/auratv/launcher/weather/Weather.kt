@@ -19,11 +19,16 @@ object Weather {
     private const val RETRY_MS = 5 * 60_000L
     @Volatile private var lastTry = 0L
 
-    /** Texte affiché, ex. « 12° · Nuageux », ou "" si rien à montrer (ville non choisie, trop ancien). */
+    /**
+     * Texte affiché, ex. « 12° · Nuageux · de 7° à 14° » (la plus basse et la plus haute du jour), ou ""
+     * si rien à montrer (ville non choisie ou pas encore trouvée, météo trop ancienne).
+     */
     fun label(p: Prefs): String {
-        if (p.weatherCity.isEmpty() || p.weatherFetchedAt == 0L) return ""
+        if (p.weatherCity.isEmpty() || p.weatherCity != p.weatherResolvedCity || p.weatherFetchedAt == 0L) return ""
         if (System.currentTimeMillis() - p.weatherFetchedAt > 6 * MAX_AGE_MS) return ""
-        return "${p.weatherTemp}°  ·  ${describe(p.weatherCode)}"
+        val range = if (p.weatherMin == Prefs.NO_TEMP || p.weatherMax == Prefs.NO_TEMP) null
+            else "de ${p.weatherMin}° à ${p.weatherMax}°"
+        return listOfNotNull("${p.weatherTemp}°", describe(p.weatherCode, p.weatherDay), range).joinToString("  ·  ")
     }
 
     /**
@@ -51,14 +56,24 @@ object Weather {
                     p.weatherLat = lat; p.weatherLon = lon; p.weatherResolvedCity = city
                     p.weatherPlace = place(r)
                 }
-                val cur = get("https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code&latitude=$lat&longitude=$lon")
-                    .getJSONObject("current")
-                p.weatherTemp = Math.round(cur.getDouble("temperature_2m")).toInt()
-                p.weatherCode = cur.getInt("weather_code")
-                p.weatherFetchedAt = System.currentTimeMillis()
+                store(p, get("https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day" +
+                    "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1&latitude=$lat&longitude=$lon"))
                 Bg.main.post(done)
             } catch (_: Exception) { /* hors ligne : on garde la dernière valeur */ }
         }
+    }
+
+    /** Garde la réponse d'Open-Meteo ; sans les températures du jour, la météo du moment s'affiche seule. */
+    fun store(p: Prefs, r: JSONObject) {
+        val now = r.getJSONObject("current")
+        fun ofToday(name: String) = r.optJSONObject("daily")?.optJSONArray(name)?.optDouble(0)
+            ?.takeIf { !it.isNaN() }?.let { Math.round(it).toInt() } ?: Prefs.NO_TEMP
+        p.weatherTemp = Math.round(now.getDouble("temperature_2m")).toInt()
+        p.weatherCode = now.getInt("weather_code")
+        p.weatherDay = now.optInt("is_day", 1) != 0
+        p.weatherMin = ofToday("temperature_2m_min")
+        p.weatherMax = ofToday("temperature_2m_max")
+        p.weatherFetchedAt = System.currentTimeMillis()
     }
 
     /** « Valence, Auvergne-Rhône-Alpes, France » : de quoi voir qu'Open-Meteo a pris la bonne ville. */
@@ -78,8 +93,8 @@ object Weather {
     }
 
     /** Codes météo WMO → mot court en français. */
-    fun describe(code: Int): String = when (code) {
-        0 -> "Ensoleillé"
+    fun describe(code: Int, day: Boolean = true): String = when (code) {
+        0 -> if (day) "Ensoleillé" else "Ciel dégagé"
         1, 2 -> "Éclaircies"
         3 -> "Nuageux"
         45, 48 -> "Brouillard"
