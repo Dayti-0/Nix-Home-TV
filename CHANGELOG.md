@@ -1,8 +1,8 @@
 # Changelog
 
-## À venir
+## 1.0.26 — Sélection qui reste en place, météo du jour, place libre (2026-12-25)
 
-Dans `main`, pas encore publié : les télés gardent la 1.0.25 jusqu’à la prochaine version. Contrat NixTV inchangé.
+Code de version 126. Contrat NixTV inchangé (version 3.1).
 
 - **La sélection reste en place** : dans Toutes les applis, fermer le menu d’une appli ne ramène plus à la première, et masquer ou désinstaller une appli passe à celle qui prend sa place. Sur l’accueil, la carte sélectionnée ne saute plus un instant quand la liste des applis se met à jour.
 - **Grand fond** : plus d’image restée en dessous après un film, d’affiche qui n’apparaît pas quand elle arrive tard, ni de dernière image figée quand le flux d’un aperçu s’arrête.
